@@ -6,18 +6,140 @@ import java.io.OutputStream;
 
 public class Servidor {
     public static void main(String[] args) throws Exception {
-        HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0);
+        // ========== CONFIGURACIÓN DE LA SEDE ==========
+        String sede = args.length > 0 ? args[0] : "San José";
+        int puerto  = args.length > 1 ? Integer.parseInt(args[1]) : 8080;
+        HttpServer server = HttpServer.create(new InetSocketAddress(puerto), 0);
 
+        // ========== DATOS DE PRUEBA (compartidos por todas las rutas) - Paola ==========
+        String[] nombresSedes = {"Liberia", "Alajuela", "San José", "Limón"};
+        String[] codigos    = {"P001","P002","P003","P004","P005","P006","P007","P008","P009","P010","P011","P012"};
+        String[] nombres    = {"Onigiri de atún mayo","Onigiri de salmón","Tamago sando","Karaage",
+                "Bento de pollo teriyaki","Ramen instantáneo","Té verde embotellado","Bubble Tea",
+                "Pocky de fresa","Mochi de matcha","Melon pan","Pudding de caramelo"};
+        String[] categorias = {"Comida lista","Comida lista","Comida lista","Comida caliente",
+                "Comida lista","Instantáneos","Bebidas","Bebidas",
+                "Snacks","Postres","Panadería","Postres"};
+        String[] descripciones = {"Triángulo de arroz con alga nori","Arroz con salmón a la parrilla",
+                "Sándwich de huevo cremoso","Pollo frito japonés, 5 piezas","Caja con arroz, pollo y vegetales",
+                "Fideos sabor tonkotsu","Té verde frío sin azúcar, 500 ml","Té con bolitas de tapioca",
+                "Palitos de galleta con cobertura","Pastelito de arroz relleno","Pan dulce con costra crujiente",
+                "Flan japonés estilo pudin"};
+        int[] precios = {1200,1400,1800,2200,3500,1500,900,1300,1100,1000,1200,1400};
+        // fila = producto, columna = sede (Liberia, Alajuela, San José, Limón)
+        int[][] existencias = {
+                {10, 5,24, 0}, { 8, 0,15, 6}, { 0,12, 9, 4}, { 5, 7, 0,10},
+                { 3, 0, 8, 2}, {20,15,30,18}, {25,10,40,12}, { 0, 6,14, 0},
+                {12, 9,20, 7}, { 4, 0,11, 5}, { 9, 8, 0, 3}, { 6, 4,10, 0}
+        };
+
+        // Buscar en qué columna está esta sede
+        int indiceSede = 2; // por defecto San José
+        for (int s = 0; s < nombresSedes.length; s++) {
+            if (nombresSedes[s].equals(sede)) indiceSede = s;
+        }
+        final int colSede = indiceSede;
+
+        // ========== RUTA: prueba ==========
         server.createContext("/api/hola", exchange -> {
             String json = "{\"mensaje\":\"Hola desde ConviTEC\"}";
             byte[] bytes = json.getBytes("UTF-8");
             exchange.getResponseHeaders().add("Content-Type", "application/json");
-            exchange.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
             exchange.sendResponseHeaders(200, bytes.length);
             OutputStream os = exchange.getResponseBody();
             os.write(bytes);
             os.close();
         });
+
+        // ========== RUTA: datos de la sede ==========
+        server.createContext("/api/sede", exchange -> {
+            String json = "{\"nombre\":\"" + sede + "\"}";
+            byte[] bytes = json.getBytes("UTF-8");
+            exchange.getResponseHeaders().add("Content-Type", "application/json; charset=UTF-8");
+            exchange.sendResponseHeaders(200, bytes.length);
+            OutputStream os = exchange.getResponseBody();
+            os.write(bytes);
+            os.close();
+        });
+
+        // ========== RUTA: inventario local (solo esta sede) ==========
+        server.createContext("/api/inventario", exchange -> {
+            StringBuilder json = new StringBuilder("[");
+            for (int i = 0; i < codigos.length; i++) {
+                if (i > 0) json.append(",");
+                json.append("{\"codigo\":\"").append(codigos[i])
+                        .append("\",\"nombre\":\"").append(nombres[i])
+                        .append("\",\"precio\":").append(precios[i])
+                        .append(",\"cantidad\":").append(existencias[i][colSede]).append("}");
+            }
+            json.append("]");
+
+            byte[] bytes = json.toString().getBytes("UTF-8");
+            exchange.getResponseHeaders().add("Content-Type", "application/json; charset=UTF-8");
+            exchange.sendResponseHeaders(200, bytes.length);
+            OutputStream os = exchange.getResponseBody();
+            os.write(bytes);
+            os.close();
+        });
+
+        // ========== RUTA: catálogo global (las 4 sedes) ==========
+        server.createContext("/api/catalogo", exchange -> {
+            StringBuilder json = new StringBuilder("[");
+            for (int i = 0; i < codigos.length; i++) {
+                if (i > 0) json.append(",");
+                json.append("{\"codigo\":\"").append(codigos[i])
+                        .append("\",\"nombre\":\"").append(nombres[i])
+                        .append("\",\"descripcion\":\"").append(descripciones[i])
+                        .append("\",\"categoria\":\"").append(categorias[i])
+                        .append("\",\"precio\":").append(precios[i])
+                        .append(",\"sedes\":[");
+                for (int s = 0; s < 4; s++) {
+                    if (s > 0) json.append(",");
+                    json.append(existencias[i][s]);
+                }
+                json.append("]}");
+            }
+            json.append("]");
+
+            byte[] bytes = json.toString().getBytes("UTF-8");
+            exchange.getResponseHeaders().add("Content-Type", "application/json; charset=UTF-8");
+            exchange.sendResponseHeaders(200, bytes.length);
+            OutputStream os = exchange.getResponseBody();
+            os.write(bytes);
+            os.close();
+        });
+
+        // ========== RUTA: registrar pedido ==========
+        // Simulación: reemplazar por Dijkstra de la Persona 3
+        server.createContext("/api/pedidos", exchange -> {
+            String cuerpo = new String(exchange.getRequestBody().readAllBytes(), "UTF-8");
+            String destino = java.net.URLDecoder.decode(cuerpo.replace("destino=", ""), "UTF-8");
+
+            String[] guanacaste = {"Liberia", "Cañas"};
+            boolean destinoEnGuanacaste = false;
+            for (int i = 0; i < guanacaste.length; i++) {
+                if (guanacaste[i].equals(destino)) destinoEnGuanacaste = true;
+            }
+            boolean sedeEnGuanacaste = sede.equals("Liberia");
+            boolean alcanzable = (destinoEnGuanacaste == sedeEnGuanacaste);
+
+            String json;
+            if (alcanzable) {
+                json = "{\"aceptado\":true,\"mensaje\":\"Pedido aceptado. Se entregará en " + destino + ".\"}";
+            } else {
+                json = "{\"aceptado\":false,\"mensaje\":\"Pedido rechazado: no existe ruta desde la sede "
+                        + sede + " hasta " + destino + ". Guanacaste está aislado del resto de la red.\"}";
+            }
+
+            byte[] bytes = json.getBytes("UTF-8");
+            exchange.getResponseHeaders().add("Content-Type", "application/json; charset=UTF-8");
+            exchange.sendResponseHeaders(200, bytes.length);
+            OutputStream os = exchange.getResponseBody();
+            os.write(bytes);
+            os.close();
+        });
+
+        // ========== RUTA: archivos de la página ==========
         server.createContext("/", exchange -> {
             String ruta = exchange.getRequestURI().getPath();
             if (ruta.equals("/")) ruta = "/index.html";
@@ -34,6 +156,6 @@ public class Servidor {
         });
 
         server.start();
-        System.out.println("Servidor en http://localhost:8080");
+        System.out.println("Sede " + sede + " en http://localhost:" + puerto);
     }
 }

@@ -1,0 +1,10 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Sede Limón" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="convitec.web.Servidor" />
+    <module name="ConviTEC-Proyecto-2-Algortimos" />
+    <option name="PROGRAM_PARAMETERS" value="Limón 8083" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>
