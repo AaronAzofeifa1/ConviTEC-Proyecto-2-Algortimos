@@ -6,9 +6,44 @@
     <link rel="stylesheet" href="estilos.css" >
 </head>
 <body>
-<h1>ConviTEC - Sede San José</h1>
-<button onclick="saludar()">Probar</button>
-<p id="mensaje"></p>
+<aside class="menu">
+    <h2>ConviTEC</h2>
+    <p class="sede">Sede San José</p>
+    <nav>
+        <a href="#" data-seccion="inventario" class="activo">Inventario local</a>
+        <a href="#" data-seccion="catalogo">Catálogo global</a>
+        <a href="#" data-seccion="pedido">Realizar pedido</a>
+        <a href="#" data-seccion="pendientes">Pedidos pendientes</a>
+        <a href="#" data-seccion="historial">Historial de pedidos</a>
+        <a href="#" data-seccion="ventas">Historial de ventas</a>
+        <a href="#" data-seccion="estadisticas">Estadísticas</a>
+</aside>
+
+<main class="contenido">
+    <section id="inventario" class="seccion visible">
+        <h1>Inventario local</h1>
+        <p>Aquí van los productos de la sede.</p>
+    </section>
+    <section id="catalogo" class="seccion">
+        <h1>Catálogo global</h1>
+    </section>
+    <section id="pedido" class="seccion">
+        <h1>Realizar pedido</h1>
+    </section>
+    <section id="pendientes" class="seccion">
+        <h1>Pedidos pendientes</h1>
+    </section>
+    <section id="historial" class="seccion">
+        <h1>Historial de pedidos</h1>
+    </section>
+    <section id="ventas" class="seccion">
+        <h1>Historial de ventas</h1>
+    </section>
+    <section id="estadisticas" class="seccion">
+        <h1>Estadísticas</h1>
+    </section>
+
+</main>
 <script src="app.js"></script>
 </body>
 </html>

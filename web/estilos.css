@@ -30,3 +30,68 @@ button {
     font-weight: 600;
     cursor: pointer;
 }
+/* ---------- ESTRUCTURA ---------- */
+body {
+    display: flex;          /* pone menú y contenido lado a lado */
+    min-height: 100vh;      /* ocupa toda la altura de la pantalla */
+}
+
+/* ---------- MENÚ LATERAL ---------- */
+.menu {
+    width: 240px;
+    background: var(--lila);
+    padding: 30px 20px;
+    border-radius: 0 40px 40px 0;   /* esquinas redondas a la derecha */
+}
+.menu .sede {
+    color: var(--terracota);
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 13px;
+    letter-spacing: 1px;
+}
+.menu nav a {
+    display: block;            /* uno debajo del otro */
+    padding: 12px 16px;
+    margin: 6px 0;
+    color: var(--verde-oscuro);
+    text-decoration: none;     /* quita el subrayado */
+    border-radius: 10px;
+}
+.menu nav a:hover {          /* al pasar el mouse */
+    background: var(--blanco);
+}
+.menu nav a.activo {         /* la sección actual */
+    background: var(--terracota);
+    color: white;
+}
+
+/* ---------- CONTENIDO + FIGURAS ---------- */
+.contenido {
+    flex: 1;                   /* ocupa todo el espacio que sobra */
+    padding: 40px;
+    position: relative;
+    overflow: hidden;
+}
+.contenido::before {         /* figura terracota arriba a la derecha */
+    content: "";
+    position: absolute;
+    top: -80px; right: -80px;
+    width: 320px; height: 320px;
+    background: var(--terracota);
+    opacity: 0.15;
+    border-radius: 60% 40% 55% 45% / 50% 60% 40% 50%;  /* forma de gota */
+    z-index: -1;               /* detrás del contenido */
+}
+.contenido::after {          /* figura mostaza abajo */
+    content: "";
+    position: absolute;
+    bottom: -60px; left: 30%;
+    width: 220px; height: 220px;
+    background: var(--mostaza);
+    opacity: 0.18;
+    border-radius: 45% 55% 40% 60% / 55% 45% 60% 40%;
+    z-index: -1;
+}
+.seccion { display: none; }          /* todas escondidas */
+.seccion.visible { display: block; } /* solo la elegida se ve */
