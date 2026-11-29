@@ -1,0 +1,32 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@700;900&family=Inter:wght@400;600&display=swap');
+
+:root {
+    --crema: #F5EBDD;
+    --terracota: #C2502E;
+    --lila: #CDB9DA;
+    --verde-oscuro: #2E3B1F;
+    --mostaza: #E8B23A;
+    --blanco: #FFFAF3;
+}
+
+body {
+    margin: 0;
+    background: var(--crema);
+    color: var(--verde-oscuro);
+    font-family: 'Inter', sans-serif;
+}
+
+h1, h2 {
+    font-family: 'Fraunces', serif;
+    font-weight: 900;
+}
+
+button {
+    background: var(--terracota);
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+}
