@@ -46,6 +46,8 @@ Se propone un punto de entrada común que se llama “convitec”, RabbitMQ reci
 
 El exchange es de tipo “direct” (o sea que rabbitmq emite una clave y así da una copia a cada cola que tenga la misma clave), además cada cola se vincula a dos claves independientes(o sea que puede recibir mensajes por cualquiera de las dos claves) una clave es de la sede (para cuando le solicitan un producto) y otra es compartida y sirve para los avisos de inventario(para actualizarle a todas las sedes algún cambio en el inventario de otra sede).
 
+Garantías de entrega. Las colas son durables y los mensajes se marcan como persistentes, de modo que si una sede está apagada sus mensajes esperan en la cola hasta que vuelva a conectarse. Cada sede confirma un mensaje a RabbitMQ (ack) solo después de procesarlo y guardar el cambio en disco. Si el proceso se cae antes de confirmar, RabbitMQ vuelve a entregar el mensaje, y por eso cada mensaje lleva un idMensaje para detectar repetidos.
+
 Los códigos y nombres de las sedes se cargarán desde un archivo de configuración. Cada instancia recibirá su propio código y construirá su cola y su clave directa con el patrón `sede.<codigo>`. Esto permite cambiar las sedes durante la defensa sin modificar las clases Java.
 
 | Sede de ejemplo | Código configurable | Cola y clave directa | Clave compartida |
@@ -89,7 +91,7 @@ Cada solicitud de reserva se atiende completa o no se atiende, si la sede provee
 | Mensaje | Quién lo envía y quién lo recibe | Datos principales | Acción esperada |
 |---|---|---|---|
 | “SolicitarReserva” | Sede del pedido → proveedora | Reserva, producto y cantidad | La proveedora revisa sus existencias. Si tiene la cantidad completa que se pidió, la aparta; si no, rechaza la solicitud y no aparta nada.|
-| “ResponderReserva” | Proveedora → sede del pedido | Reserva, resultado (aceptada o rechazada) y motivo de rechazo (si aplica)| La sede del pedido registra si la reserva fue aceptada o rechazada. |
+| “ResponderReserva” | Proveedora → sede del pedido | Reserva, resultado (aceptada, rechazada o cancelada) y motivo(si aplica)| La sede del pedido registra el resultado de la reserva.`` |
 | “ConfirmarReserva” | Sede del pedido → proveedora | Identificador de reserva | La proveedora convierte la reserva en un descuento definitivo y comunica su estado. |
 | “LiberarReserva” | Sede del pedido → proveedora | Identificador de reserva | La proveedora devuelve las unidades apartadas a la disponibilidad y comunica su estado. |
 | “InformarEstadoReserva” | Proveedora → sede del pedido | Reserva y estado final | La sede del pedido comprueba que la confirmación o liberación se aplicó. |
@@ -134,13 +136,15 @@ Con las rutas de ejemplo del enunciado, Liberia puede entregar en Cañas. Si el 
 
 ## 7. Tiempo de espera y recuperación
 
-La sede del pedido espera inicialmente 5 segundos por una respuesta. Si vence ese plazo, reenvía el mensaje hasta 2 veces, conservando el mismo identificador de mensaje y de reserva. Después de esos intentos, guarda la operación como pendiente de resolución. La interfaz informa que se está verificando el pedido. Un reenvío nunca debe apartar ni descontar las unidades por segunda vez.
+La sede del pedido espera inicialmente 5 segundos por una respuesta. Si vence ese plazo, reenvía el mensaje hasta 2 veces, conservando el mismo identificador de mensaje y de reserva. Si después del último reenvío sigue sin respuesta, la sede decide cancelar el pedido: guarda la decisión, envía LiberarReserva a cada proveedor involucrado y registra el pedido como cancelado por falta de respuesta. Mientras espera, la interfaz informa que se está verificando el pedido.
 
 Antes de enviar una solicitud, la sede guarda qué reserva va a pedir y a qué proveedor. Antes de confirmar o cancelar, guarda la decisión del pedido completo. Así puede continuar aunque se cierre entre guardar la decisión y enviar el mensaje.
 
 Al reiniciar, la sede revisa sus pedidos pendientes. Si ya había decidido confirmar, reenvía las confirmaciones que faltan. Si había decidido cancelar, reenvía las liberaciones pendientes. Si el pedido quedó incompleto y todavía no había una decisión, registra su cancelación y envía una liberación a cada proveedor al que solicitó unidades, incluso si nunca recibió su respuesta.
 
 La proveedora registra la cancelación por identificador de reserva. Si recibe una liberación antes que la solicitud original, conserva ese identificador como cancelado. Si la solicitud llega después, responde que la reserva está cancelada. Así se evita apartar unidades para un pedido que ya terminó.
+
+Las reservas no vencen solas: se liberan únicamente con LiberarReserva o se aplican con ConfirmarReserva. Si la sede del pedido queda apagada, sus reservas siguen apartadas en las proveedoras hasta que vuelva a conectarse y retome esos pedidos.
 
 ## 8. Sincronización del inventario global
 
@@ -162,15 +166,16 @@ Como la clave `inventario.global` entrega una copia a las cuatro colas, la sede 
 | Liberia solicita dos unidades y San José solo tiene una. | San José rechaza esa solicitud, informa el motivo y su unidad sigue disponible. |
 | Dos sedes solicitan las últimas unidades al mismo tiempo. | La sede proveedora comprueba y aparta las unidades antes de atender otra solicitud del mismo producto. Así evita asignarlas a dos pedidos. |
 | Llega dos veces la misma solicitud o confirmación. | Si la sede recibe el mismo mensaje dos veces, devuelve el resultado que ya guardó y evita reservar o descontar las unidades dos veces|
-| Una sede tarda en responder. | La sede del pedido conserva la operación pendiente y reintenta con el mismo identificador. Si llega una aceptación después de cancelar, solicita liberar esa reserva. |
+| Una sede tarda en responder. | espera 5 segundos y reenvía hasta 2 veces con el mismo identificador, si sigue sin respuesta, cancela el pedido y libera las reservas |
 | Se cancela un pedido con reservas en varias sedes. | Se registra el motivo y se comprueba la liberación de cada reserva aceptada, incluidas las unidades locales. |
 | Una sede se apaga y vuelve a conectarse. | Recupera sus reservas locales y solicita a las otras sedes la disponibilidad actual. |
-
+| La liberación llega antes que la solicitud de reserva. | La proveedora guarda el identificador como cancelado. Cuando llega la solicitud, responde que la reserva está cancelada y no aparta unidades. |
+| La sede del pedido se cierra a mitad de un pedido. | Al reiniciar, reenvía las confirmaciones o liberaciones según la decisión que había guardado. Si aún no había decisión, cancela el pedido y envía una liberación a cada proveedor. |
 ## 10. Integración con el resto del proyecto
 
 La interfaz web llamará a un método local que contenga (productos, cantidades, destino). Ese método coordinará el pedido y devolverá el resultado y en caso de rechazo dice el motivo.
 
-- **Inventario:** el equipo acordará los métodos para reservar, confirmar y liberar unidades en la sede que las administra.
-- **Rutas:** el servicio de pedidos consultará un método que calcula si existe la ruta.
+- **Inventario:** el inventario local ofrece operaciones para reservar, confirmar y liberar unidades de un producto, y para actualizar la copia del inventario de otra sede cuando llega un aviso.
+- **Rutas:** el servicio de pedidos consulta existeRuta(sede, destino), que indica si el destino es alcanzable desde la sede (nombre provisional, hasta acordarlo con el equipo).
 - **Comunicación:** si el producto pertenece a otra sede, se enviarán los mensajes definidos en este documento.
 - **Persistencia:** cada sede guardará las reservas, sus resultados y las operaciones pendientes para que pueda continuar después de reiniciar. El detalle se describe en “persistencia.md”.
