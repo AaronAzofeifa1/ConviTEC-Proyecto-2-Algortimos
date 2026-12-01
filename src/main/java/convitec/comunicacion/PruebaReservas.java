@@ -11,6 +11,12 @@ import com.rabbitmq.client.Connection;
 import com.rabbitmq.client.ConnectionFactory;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Properties;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
@@ -20,38 +26,77 @@ import java.util.concurrent.TimeUnit;
 public final class PruebaReservas {
     private static final Gson JSON = new Gson();
     private static final String EXCHANGE = "convitec";
-    private static final String RUTA = "sede.SJO";
     private static final String CAFE = "CAFE-01";
 
     public static void main(String[] args) throws Exception {
-        boolean servidor = args.length == 1 && args[0].equals("sanjose");
-        if (!servidor && (args.length < 3 || args.length > 5 || !args[0].equals("liberia"))) {
-            System.out.println("sanjose | liberia PEDIDO CANTIDAD [PRODUCTO [RESERVA]]"
-                    + " | liberia PEDIDO confirmar/liberar [RESERVA]");
-            return;
+        Properties sedes = cargarSedes();
+        // Compatibilidad con los comandos de la primera práctica.
+        if (args.length == 1 && args[0].equals("sanjose")) {
+            args = new String[] {"sede", "SJO"};
+        } else if (args.length >= 3 && args[0].equals("liberia")) {
+            String[] comando = new String[args.length + 2];
+            comando[0] = "enviar";
+            comando[1] = "LIB";
+            comando[2] = "SJO";
+            System.arraycopy(args, 1, comando, 3, args.length - 1);
+            args = comando;
         }
-        Mensaje solicitud = servidor ? null : solicitud(args);
+
+        boolean servidor = args.length == 2 && args[0].equals("sede");
+        boolean cliente = args.length >= 5 && args.length <= 7 && args[0].equals("enviar");
+        if (!servidor && !cliente) {
+            throw new IllegalArgumentException("Usá: sede CODIGO | enviar ORIGEN DESTINO PEDIDO "
+                    + "CANTIDAD [PRODUCTO [RESERVA]] | enviar ORIGEN DESTINO PEDIDO confirmar/liberar [RESERVA]");
+        }
+        String origen = codigo(sedes, args[1]);
+        Mensaje solicitud = servidor ? null : solicitud(origen, codigo(sedes, args[2]),
+                Arrays.copyOfRange(args, 3, args.length));
         ConnectionFactory fabrica = new ConnectionFactory();
-        fabrica.setHost("localhost");
+        String uri = System.getenv("CONVITEC_AMQP_URI");
+        if (uri != null && !uri.isBlank()) {
+            fabrica.setUri(uri);
+        }
         try (Connection conexion = fabrica.newConnection();
              Channel canal = conexion.createChannel()) {
             canal.exchangeDeclare(EXCHANGE, "direct", true);
             if (servidor) {
-                atender(canal);
+                atender(canal, origen, Integer.parseInt(sedes.getProperty(origen).trim()));
             } else {
                 enviar(canal, solicitud);
             }
         }
     }
 
-    private static void atender(Channel canal) throws Exception {
+    private static Properties cargarSedes() throws IOException {
+        Properties sedes = new Properties();
+        String archivo = System.getenv("CONVITEC_SEDES");
+        try (InputStream entrada = archivo == null || archivo.isBlank()
+                ? PruebaReservas.class.getResourceAsStream("/sedes.properties")
+                : Files.newInputStream(Path.of(archivo))) {
+            if (entrada == null) {
+                throw new IOException("Falta sedes.properties en src/main/resources.");
+            }
+            sedes.load(entrada);
+        }
+        return sedes;
+    }
+
+    private static String codigo(Properties sedes, String valor) {
+        String codigo = valor.trim().toUpperCase(Locale.ROOT);
+        if (!sedes.containsKey(codigo)) {
+            throw new IllegalArgumentException("Sede desconocida: " + codigo);
+        }
+        return codigo;
+    }
+
+    private static void atender(Channel canal, String sede, int cantidadInicial) throws Exception {
         InventoryService inventario = new InventoryService();
         inventario.registerProduct(new Product(CAFE, "Café", "Paquete de café",
-                "Alimentos", new BigDecimal("2500")), 5);
-        ServicioReservas servicio = new ServicioReservas("SJO", inventario);
+                "Alimentos", new BigDecimal("2500")), cantidadInicial);
+        ServicioReservas servicio = new ServicioReservas(sede, inventario);
         // La cola exclusiva evita dos proveedores independientes para la misma prueba.
-        String cola = canal.queueDeclare("convitec.prueba.inventario.SJO", false, true, true, null).getQueue();
-        canal.queueBind(cola, EXCHANGE, RUTA);
+        String cola = canal.queueDeclare("convitec.prueba.inventario." + sede, false, true, true, null).getQueue();
+        canal.queueBind(cola, EXCHANGE, "sede." + sede);
         canal.basicQos(1);
         CountDownLatch fin = new CountDownLatch(1);
         canal.addShutdownListener(causa -> fin.countDown());
@@ -74,35 +119,36 @@ public final class PruebaReservas {
             canal.basicPublish("", buzon, null, bytes(respuesta));
             canal.basicAck(tag, false);
             InventoryItem cafe = inventario.getItem(CAFE);
-            System.out.printf("%s | %s | café: existencias=%d, apartadas=%d, disponibles=%d%n",
-                    respuesta.idPedido, respuesta.payload.resultado, cafe.getQuantity(),
+            System.out.printf("%s | %s | %s | café: existencias=%d, apartadas=%d, disponibles=%d%n",
+                    sede, respuesta.idPedido, respuesta.payload.resultado, cafe.getQuantity(),
                     cafe.getReservedQuantity(), cafe.getAvailableQuantity());
         }, etiqueta -> fin.countDown());
-        System.out.println("San José listo. Existencias de café: 5. Ctrl+C para salir.");
+        System.out.printf("%s lista. Existencias de café: %d. Ctrl+C para salir.%n", sede, cantidadInicial);
         fin.await();
     }
 
-    private static Mensaje solicitud(String[] args) {
+    private static Mensaje solicitud(String origen, String destino, String[] argumentos) {
         Mensaje m = new Mensaje();
-        m.origen = "LIB";
-        m.destino = "SJO";
-        m.idPedido = args[1];
+        m.origen = origen;
+        m.destino = destino;
+        m.idPedido = argumentos[0];
+        String operacion = argumentos[1];
         m.payload = new Mensaje.Datos();
         m.payload.idReserva = "RES-" + m.idPedido + "-01";
-        if (args[2].equals("confirmar") || args[2].equals("liberar")) {
-            if (args.length > 4) {
-                throw new IllegalArgumentException("Usá liberia PEDIDO confirmar/liberar [RESERVA]");
+        if (operacion.equals("confirmar") || operacion.equals("liberar")) {
+            if (argumentos.length > 3) {
+                throw new IllegalArgumentException("Después de confirmar/liberar solo se admite el idReserva.");
             }
-            m.tipo = args[2].equals("confirmar") ? "ConfirmarReserva" : "LiberarReserva";
-            if (args.length == 4) {
-                m.payload.idReserva = args[3];
+            m.tipo = operacion.equals("confirmar") ? "ConfirmarReserva" : "LiberarReserva";
+            if (argumentos.length == 3) {
+                m.payload.idReserva = argumentos[2];
             }
         } else {
             m.tipo = "SolicitarReserva";
-            m.payload.cantidad = Integer.parseInt(args[2]);
-            m.payload.codigoProducto = args.length >= 4 ? args[3] : CAFE;
-            if (args.length == 5) {
-                m.payload.idReserva = args[4];
+            m.payload.cantidad = Integer.parseInt(operacion);
+            m.payload.codigoProducto = argumentos.length >= 3 ? argumentos[2] : CAFE;
+            if (argumentos.length == 4) {
+                m.payload.idReserva = argumentos[3];
             }
         }
         m.idMensaje = m.tipo + "-" + m.payload.idReserva;
@@ -110,16 +156,17 @@ public final class PruebaReservas {
     }
 
     private static void enviar(Channel canal, Mensaje m) throws Exception {
+        String ruta = "sede." + m.destino;
         String buzon = canal.queueDeclare().getQueue();
         CompletableFuture<String> recibida = new CompletableFuture<>();
         canal.basicConsume(buzon, true, (etiqueta, entrega) ->
                 recibida.complete(new String(entrega.getBody(), StandardCharsets.UTF_8)),
                 etiqueta -> recibida.cancel(false));
         canal.addReturnListener(retorno -> recibida.completeExceptionally(
-                new IOException("No hay cola para " + RUTA + ". Iniciá primero San José.")));
+                new IOException("No hay cola para " + ruta + ". Iniciá esa sede primero.")));
         AMQP.BasicProperties propiedades = new AMQP.BasicProperties.Builder()
                 .replyTo(buzon).contentType("application/json").build();
-        canal.basicPublish(EXCHANGE, RUTA, true, propiedades, bytes(m));
+        canal.basicPublish(EXCHANGE, ruta, true, propiedades, bytes(m));
         System.out.println(recibida.get(5, TimeUnit.SECONDS));
     }
 
