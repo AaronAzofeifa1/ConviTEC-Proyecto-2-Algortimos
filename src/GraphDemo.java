@@ -1,40 +1,28 @@
-public class GraphDemo {
-    public static void main(String[] args) {
-        int[][] matrix = {
-                {0, 65, 0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0},
-                {65, 0, 0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0},
-                {0,  0, 0,  45, 80, 0,  0,  0,  0,  0,  0,  0,  0},
-                {0,  0, 45, 0,  55, 0,  0,  0,  0,  0,  0,  0,  0},
-                {0,  0, 80, 55, 0,  35, 20, 0,  0,  0,  0,  0,  0},
-                {0,  0, 0,  0,  35, 0,  20, 45, 0,  0,  70, 0,  0},
-                {0,  0, 0,  0,  20, 20, 0,  0,  0,  0,  0,  0,  0},
-                {0,  0, 0,  0,  0,  45, 0,  0,  15, 0,  0,  0,  0},
-                {0,  0, 0,  0,  0,  0,  0,  15, 0,  45, 0,  0,  0},
-                {0,  0, 0,  0,  0,  0,  0,  0,  45, 0,  80, 0,  75},
-                {0,  0, 0,  0,  0,  70, 0,  0,  0,  80, 0,  55, 0},
-                {0,  0, 0,  0,  0,  0,  0,  0,  0,  0,  55, 0,  65},
-                {0,  0, 0,  0,  0,  0,  0,  0,  0,  75, 0,  65, 0}
-        };
+import java.io.IOException;
 
-        Graph g = new Graph(matrix);
+public class GraphDemo {
+    public static void main(String[] args) throws IOException {
+        // Path to the JSON file. A relative path starts from the folder the program runs in.
+        String path = args.length > 0 ? args[0] : "rutas.json";
+        Graph g = GraphLoader.fromJson(path);
 
         System.out.println("Vertices: " + g.getNumVertices());   // 13
-        System.out.println("Weight 4-6: " + g.getWeight(4, 6));  // 20
-        System.out.println("Weight 6-4: " + g.getWeight(6, 4));  // 20
-        System.out.println("Edge 0-2? " + g.hasEdge(0, 2));      // false
-        System.out.print("Neighbors of 5:");                    // 4 6 7 10
-        int[] neighbors = g.getNeighbors(5);
-        for (int i = 0; i < neighbors.length; i++) {
-            System.out.print(" " + neighbors[i]);
-        }
-        System.out.println();
-
-        g.addEdge(0, 2, 30);
-        System.out.println("After addEdge(0, 2, 30): " + g.getWeight(2, 0)); // 30
-        g.removeEdge(0, 2);
-        System.out.println("After removeEdge(0, 2): " + g.hasEdge(0, 2));    // false
-
-        System.out.println();
         System.out.println(g);
+
+        int cartago = g.getIndex("Cartago");
+        int paraiso = g.getIndex("Paraíso");
+        System.out.println("Cartago index: " + cartago);                              // 7
+        System.out.println("Cartago-Paraíso: " + g.getWeight(cartago, paraiso)
+                + " min, " + g.getRouteId(cartago, paraiso));                         // 15 min, R09
+        System.out.println("Paraíso-Cartago: " + g.getWeight(paraiso, cartago));      // 15
+
+        int alajuela = g.getIndex("Alajuela (Sede)");
+        System.out.println("Neighbors of " + g.getName(alajuela) + ":");
+        int[] neighbors = g.getNeighbors(alajuela);
+        for (int i = 0; i < neighbors.length; i++) {
+            int v = neighbors[i];
+            System.out.println("  " + g.getName(v) + " (" + g.getRouteId(alajuela, v)
+                    + ", " + g.getWeight(alajuela, v) + " min)");
+        }
     }
 }
