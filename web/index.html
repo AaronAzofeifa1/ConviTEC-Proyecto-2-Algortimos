@@ -81,6 +81,13 @@
     <!-- ===== PEDIDOS PENDIENTES ===== -->
     <section id="pendientes" class="seccion">
         <h1>Pedidos pendientes</h1>
+        <button onclick="cargarPendientes()">Actualizar</button>
+        <table class="tabla">
+            <thead>
+            <tr><th>#</th><th>Fecha</th><th>Productos</th><th>Destino</th><th>Total</th></tr>
+            </thead>
+            <tbody id="tabla-pendientes"></tbody>
+        </table>
     </section>
 
     <!-- ===== HISTORIAL DE PEDIDOS ===== -->

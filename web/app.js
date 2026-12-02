@@ -111,7 +111,6 @@ function agregarAlPedido() {
     });
     if (!encontrado) pedido.push({ producto: producto, cantidad: cant });
     dibujarPedido();
-
 }
 
 function dibujarPedido() {
@@ -136,9 +135,18 @@ async function confirmarPedido() {
     }
 
     const destino = document.getElementById("sel-destino").value;
+    // Armamos el detalle y el total para que el servidor los guarde
+    let detalle = "";
+    let total = 0;
+    pedido.forEach(item => {
+        detalle += `${item.cantidad} × ${item.producto.nombre}, `;
+        total += item.producto.precio * item.cantidad;
+    });
+    detalle = detalle.slice(0, -2);
+
     const r = await fetch("/api/pedidos", {
         method: "POST",
-        body: new URLSearchParams({ destino: destino })
+        body: new URLSearchParams({ destino: destino, detalle: detalle, total: total })
     });
     const res = await r.json();
 
@@ -146,12 +154,26 @@ async function confirmarPedido() {
     aviso.textContent = (res.aceptado ? "✅ " : "❌ ") + res.mensaje;
 
     if (res.aceptado) {
-        let resumen = "";
-        pedido.forEach(item => resumen += `${item.cantidad} × ${item.producto.nombre}, `);
-        aviso.textContent += " Pediste: " + resumen.slice(0, -2) + ".";
+        aviso.textContent += " Pediste: " + detalle + ".";
         pedido = [];
         dibujarPedido();
+        cargarPendientes();
     }
 }
-
 llenarProductos();
+
+// ===== Pedidos pendientes =====
+async function cargarPendientes() {
+    const respuesta = await fetch("/api/pendientes");
+    const pendientes = await respuesta.json();
+    const tabla = document.getElementById("tabla-pendientes");
+    tabla.innerHTML = "";
+    if (pendientes.length === 0) {
+        tabla.innerHTML = "<tr><td colspan='5'>No hay pedidos pendientes</td></tr>";
+        return;
+    }
+    pendientes.forEach(p => {
+        tabla.innerHTML += `<tr><td>${p.numero}</td><td>${p.fecha}</td><td>${p.detalle}</td><td>${p.destino}</td><td>₡${p.total}</td></tr>`;
+    });
+}
+cargarPendientes();

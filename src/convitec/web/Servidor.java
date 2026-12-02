@@ -1,10 +1,23 @@
 package convitec.web;
 
+import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
-import java.net.InetSocketAddress;
+import java.io.IOException;
 import java.io.OutputStream;
+import java.net.InetSocketAddress;
 
 public class Servidor {
+
+    // Manda una respuesta JSON a la página (antes se repetía en cada ruta)
+    static void responderJson(HttpExchange exchange, String json) throws IOException {
+        byte[] bytes = json.getBytes("UTF-8");
+        exchange.getResponseHeaders().add("Content-Type", "application/json; charset=UTF-8");
+        exchange.sendResponseHeaders(200, bytes.length);
+        OutputStream os = exchange.getResponseBody();
+        os.write(bytes);
+        os.close();
+    }
+
     public static void main(String[] args) throws Exception {
         // ========== CONFIGURACIÓN DE LA SEDE ==========
         String sede = args.length > 0 ? args[0] : "San José";
@@ -40,26 +53,23 @@ public class Servidor {
         }
         final int colSede = indiceSede;
 
+        // ========== PEDIDOS PENDIENTES (datos de prueba) - Paola ==========
+        // Arreglos nativos paralelos (el profe no permite ArrayList):
+        // la posición i es el mismo pedido en todos los arreglos
+        String[] pendientesDestino = new String[100];
+        String[] pendientesDetalle = new String[100];
+        int[]    pendientesTotal   = new int[100];
+        String[] pendientesFecha   = new String[100];
+        int[] totalPendientes = {0};
+
         // ========== RUTA: prueba ==========
         server.createContext("/api/hola", exchange -> {
-            String json = "{\"mensaje\":\"Hola desde ConviTEC\"}";
-            byte[] bytes = json.getBytes("UTF-8");
-            exchange.getResponseHeaders().add("Content-Type", "application/json");
-            exchange.sendResponseHeaders(200, bytes.length);
-            OutputStream os = exchange.getResponseBody();
-            os.write(bytes);
-            os.close();
+            responderJson(exchange, "{\"mensaje\":\"Hola desde ConviTEC\"}");
         });
 
         // ========== RUTA: datos de la sede ==========
         server.createContext("/api/sede", exchange -> {
-            String json = "{\"nombre\":\"" + sede + "\"}";
-            byte[] bytes = json.getBytes("UTF-8");
-            exchange.getResponseHeaders().add("Content-Type", "application/json; charset=UTF-8");
-            exchange.sendResponseHeaders(200, bytes.length);
-            OutputStream os = exchange.getResponseBody();
-            os.write(bytes);
-            os.close();
+            responderJson(exchange, "{\"nombre\":\"" + sede + "\"}");
         });
 
         // ========== RUTA: inventario local (solo esta sede) ==========
@@ -73,13 +83,7 @@ public class Servidor {
                         .append(",\"cantidad\":").append(existencias[i][colSede]).append("}");
             }
             json.append("]");
-
-            byte[] bytes = json.toString().getBytes("UTF-8");
-            exchange.getResponseHeaders().add("Content-Type", "application/json; charset=UTF-8");
-            exchange.sendResponseHeaders(200, bytes.length);
-            OutputStream os = exchange.getResponseBody();
-            os.write(bytes);
-            os.close();
+            responderJson(exchange, json.toString());
         });
 
         // ========== RUTA: catálogo global (las 4 sedes) ==========
@@ -100,20 +104,25 @@ public class Servidor {
                 json.append("]}");
             }
             json.append("]");
-
-            byte[] bytes = json.toString().getBytes("UTF-8");
-            exchange.getResponseHeaders().add("Content-Type", "application/json; charset=UTF-8");
-            exchange.sendResponseHeaders(200, bytes.length);
-            OutputStream os = exchange.getResponseBody();
-            os.write(bytes);
-            os.close();
+            responderJson(exchange, json.toString());
         });
 
         // ========== RUTA: registrar pedido ==========
         // Simulación: reemplazar por Dijkstra de la Persona 3
         server.createContext("/api/pedidos", exchange -> {
             String cuerpo = new String(exchange.getRequestBody().readAllBytes(), "UTF-8");
-            String destino = java.net.URLDecoder.decode(cuerpo.replace("destino=", ""), "UTF-8");
+
+            // Leer destino, detalle y total que manda la página
+            String destino = "", detalle = "";
+            int totalPedido = 0;
+            String[] partes = cuerpo.split("&");
+            for (int i = 0; i < partes.length; i++) {
+                String[] par = partes[i].split("=", 2);
+                String valor = par.length > 1 ? java.net.URLDecoder.decode(par[1], "UTF-8") : "";
+                if (par[0].equals("destino")) destino = valor;
+                if (par[0].equals("detalle")) detalle = valor;
+                if (par[0].equals("total"))   totalPedido = Integer.parseInt(valor);
+            }
 
             String[] guanacaste = {"Liberia", "Cañas"};
             boolean destinoEnGuanacaste = false;
@@ -124,19 +133,39 @@ public class Servidor {
             boolean alcanzable = (destinoEnGuanacaste == sedeEnGuanacaste);
 
             String json;
-            if (alcanzable) {
-                json = "{\"aceptado\":true,\"mensaje\":\"Pedido aceptado. Se entregará en " + destino + ".\"}";
-            } else {
+            if (!alcanzable) {
                 json = "{\"aceptado\":false,\"mensaje\":\"Pedido rechazado: no existe ruta desde la sede "
                         + sede + " hasta " + destino + ". Guanacaste está aislado del resto de la red.\"}";
+            } else if (totalPendientes[0] >= pendientesDestino.length) {
+                // Caso borde: la libreta está llena
+                json = "{\"aceptado\":false,\"mensaje\":\"No se pueden registrar más pedidos pendientes.\"}";
+            } else {
+                // Guardar el pedido aceptado en pendientes
+                int n = totalPendientes[0];
+                pendientesDestino[n] = destino;
+                pendientesDetalle[n] = detalle;
+                pendientesTotal[n]   = totalPedido;
+                pendientesFecha[n]   = java.time.LocalDateTime.now()
+                        .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+                totalPendientes[0]++;
+                json = "{\"aceptado\":true,\"mensaje\":\"Pedido aceptado. Se entregará en " + destino + ".\"}";
             }
+            responderJson(exchange, json);
+        });
 
-            byte[] bytes = json.getBytes("UTF-8");
-            exchange.getResponseHeaders().add("Content-Type", "application/json; charset=UTF-8");
-            exchange.sendResponseHeaders(200, bytes.length);
-            OutputStream os = exchange.getResponseBody();
-            os.write(bytes);
-            os.close();
+        // ========== RUTA: pedidos pendientes ==========
+        server.createContext("/api/pendientes", exchange -> {
+            StringBuilder json = new StringBuilder("[");
+            for (int i = 0; i < totalPendientes[0]; i++) {
+                if (i > 0) json.append(",");
+                json.append("{\"numero\":").append(i + 1)
+                        .append(",\"fecha\":\"").append(pendientesFecha[i])
+                        .append("\",\"destino\":\"").append(pendientesDestino[i])
+                        .append("\",\"detalle\":\"").append(pendientesDetalle[i])
+                        .append("\",\"total\":").append(pendientesTotal[i]).append("}");
+            }
+            json.append("]");
+            responderJson(exchange, json.toString());
         });
 
         // ========== RUTA: archivos de la página ==========
