@@ -10,11 +10,11 @@ import java.nio.file.Path;
 import java.util.Properties;
 
 /** Última copia publicada por cada sede. Una versión describe un catálogo local completo. */
-final class InventarioGlobal {
-    static final class Articulo {
-        String codigo, nombre, descripcion, categoria;
-        BigDecimal precio;
-        Integer disponible;
+public final class InventarioGlobal {
+    public static final class Articulo {
+        public String codigo, nombre, descripcion, categoria;
+        public BigDecimal precio;
+        public Integer disponible;
 
         Articulo(InventoryItem item) {
             Product producto = item.getProduct();
@@ -27,10 +27,10 @@ final class InventarioGlobal {
         }
     }
 
-    static final class Vista {
-        String sede;
-        Long version;
-        Articulo[] productos;
+    public static final class Vista {
+        public String sede;
+        public Long version;
+        public Articulo[] productos;
     }
 
     private final AvlTree<String, Vista> remotas = new AvlTree<>();

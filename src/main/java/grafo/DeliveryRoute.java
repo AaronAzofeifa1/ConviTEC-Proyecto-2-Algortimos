@@ -69,6 +69,8 @@ public class DeliveryRoute {
     }
 
     /** Total time of the whole journey in minutes (no return to the Sede). */
+    public String getLegDescription(int stop) { return legDescriptions[stop]; }
+
     public int getTotalMinutes() {
         return totalMinutes;
     }

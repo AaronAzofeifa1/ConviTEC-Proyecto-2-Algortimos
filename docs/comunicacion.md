@@ -1,6 +1,6 @@
 # ConviTEC Diseño de la comunicación entre sedes
 
-**Versión integrada.** Este documento conserva la propuesta de diseño. La guía [PRUEBA.md](../PRUEBA.md) describe los comandos y archivos implementados, la versión por sede de los avisos completos y la recuperación de pedidos. La validación con el grafo real queda pendiente.
+**Versión integrada.** Este documento conserva la propuesta de diseño. La guía [PRUEBA.md](../PRUEBA.md) describe los comandos y archivos implementados, la versión por sede de los avisos completos y la recuperación de pedidos. La versión actual usa el grafo real y registra la venta en el pedido entregado. La guía distingue el diseño inicial del comportamiento implementado.
 
 ## 1. Objetivo
 

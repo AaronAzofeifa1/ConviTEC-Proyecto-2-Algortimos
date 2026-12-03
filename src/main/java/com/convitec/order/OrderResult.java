@@ -23,7 +23,7 @@ public final class OrderResult {
     }
 
     /** The request was malformed, so no order was created. */
-    static OrderResult invalid(String message) {
+    public static OrderResult invalid(String message) {
         return new OrderResult(false, null, message);
     }
 

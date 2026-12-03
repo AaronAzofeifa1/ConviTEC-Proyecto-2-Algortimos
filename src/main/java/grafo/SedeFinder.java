@@ -1,10 +1,10 @@
 package grafo;
 
 /**
- * Finds the nearest Sede(s) to a city, using Dijkstra.
+ * Finds the nearest Sede(s) to a city, using convitec.grafo.Dijkstra.
  *
  * Because the graph is undirected, the time from a city to a Sede is the same
- * as from the Sede to the city, so we only need to run Dijkstra once, from the
+ * as from the Sede to the city, so we only need to run convitec.grafo.Dijkstra once, from the
  * customer's city. Usually there is one nearest Sede, but if two or more are
  * equally close (like Heredia), all of them are returned so the caller can
  * let the customer choose.
@@ -35,33 +35,6 @@ public class SedeFinder {
             }
         }
         return result;
-    }
-
-    /**
-     * Enforces the rule "an order is placed at the nearest Sede".
-     * Throws if the Sede at sedeLocation is not among the nearest Sedes to the destination.
-     * If the destination is unknown or is itself a Sede, it does nothing: the order system
-     * already rejects those and records the reason.
-     */
-    public static void requireNearest(Graph graph, String sedeLocation, String destination) {
-        int city = graph.getIndex(destination == null ? "" : destination.trim());
-        if (city == -1 || DeliveryPlanner.isSede(graph, city)) {
-            return;
-        }
-        int sede = graph.getIndex(sedeLocation == null ? "" : sedeLocation.trim());
-        int[] nearest = nearestSedes(graph, city);
-        StringBuilder names = new StringBuilder();
-        for (int i = 0; i < nearest.length; i++) {
-            if (nearest[i] == sede) {
-                return;
-            }
-            if (i > 0) {
-                names.append(" or ");
-            }
-            names.append(graph.getName(nearest[i]));
-        }
-        throw new IllegalArgumentException("Orders to " + graph.getName(city)
-                + " must be placed at the nearest Sede: " + names + ".");
     }
 
     /** Returns the shortest time in minutes from this city to its nearest Sede. */

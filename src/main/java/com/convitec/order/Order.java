@@ -18,6 +18,25 @@ public final class Order {
     private final OrderReservation[] reservations;
     private OrderStatus status = OrderStatus.VERIFYING;
     private String cancelReason;
+    private Instant deliveredAt;
+    private int travelMinutes;
+    private String requestId;
+    private String[] requestedCodes;
+    private int[] requestedQuantities;
+    void rememberRequest(String key, String[] codes, int[] quantities) {
+        requestId = key;
+        if (key != null) {
+            requestedCodes = codes.clone();
+            requestedQuantities = quantities.clone();
+        }
+    }
+    boolean sameRequest(String[] codes, int[] quantities, String dest) {
+        return dest != null && destination.equals(dest.trim()) && java.util.Arrays.equals(codes, requestedCodes)
+                && java.util.Arrays.equals(quantities, requestedQuantities);
+    }
+    public Instant getDeliveredAt() { return deliveredAt; }
+    public int getTravelMinutes() { return travelMinutes; }
+    public String getRequestId() { return requestId; }
 
     Order(String id, long sequence, String branchCode, Instant createdAt, String destination,
           OrderLine[] lines, OrderReservation[] reservations) {
@@ -106,13 +125,15 @@ public final class Order {
         cancelReason = reason;
     }
 
-    synchronized void markDelivered() {
+    synchronized void markDelivered(Instant at, int minutes) {
         requireStatus(OrderStatus.PENDING_DELIVERY);
         for (OrderReservation reservation : reservations) {
             if (reservation.getStatus() != ReservationStatus.CONFIRMED) {
                 throw new IllegalStateException("Order " + id + " still has unconfirmed units");
             }
         }
+        deliveredAt = at;
+        travelMinutes = minutes;
         status = OrderStatus.DELIVERED;
     }
 

@@ -83,6 +83,22 @@ public final class OrderService {
      * with the reason.
      */
     public OrderResult registerOrder(String[] productCodes, int[] quantities, String destination) {
+        return registerOrder(null, productCodes, quantities, destination);
+    }
+
+    public OrderResult registerOrder(String key, String[] productCodes, int[] quantities, String destination) {
+        if (key != null && key.isBlank()) return OrderResult.invalid("Identificador vacío");
+        if (key != null) {
+            for (Order old : getOrderHistory()) {
+                if (!key.equals(old.getRequestId())) continue;
+                if (!old.sameRequest(productCodes, quantities, destination))
+                    return OrderResult.invalid("Identificador reutilizado con otro pedido");
+                if (old.getStatus() == OrderStatus.VERIFYING)
+                    return OrderResult.rejected(old, "Pedido en recuperación");
+                return old.getStatus() == OrderStatus.CANCELLED ? OrderResult.rejected(old, old.getCancelReason())
+                        : OrderResult.accepted(old, "Pedido existente " + old.getId());
+            }
+        }
         OrderLine[] lines;
         try {
             lines = buildLines(productCodes, quantities);
@@ -99,16 +115,17 @@ public final class OrderService {
             String orderId = localBranch.getCode() + "-" + sequence;
 
             if (!routes.routeExists(localBranch.getLocation(), target)) {
-                return rejectWithoutReservations(orderId, sequence, lines, target,
+                return rejectWithoutReservations(key, productCodes, quantities, orderId, sequence, lines, target,
                         "Destination unreachable: there is no route from "
                                 + localBranch.getLocation() + " to " + target);
             }
             Plan plan = plan(orderId, lines);
             if (plan.shortage != null) {
-                return rejectWithoutReservations(orderId, sequence, lines, target, plan.shortage);
+                return rejectWithoutReservations(key, productCodes, quantities, orderId, sequence, lines, target, plan.shortage);
             }
 
             Order order = newOrder(orderId, sequence, lines, target, plan.reservations);
+            order.rememberRequest(key,productCodes,quantities);
             track(order);
 
             String failure = reserveAll(order);
@@ -162,7 +179,16 @@ public final class OrderService {
         if (order == null) {
             throw new IllegalArgumentException("Unknown order: " + orderId);
         }
-        order.markDelivered();
+        order.markDelivered(clock.instant(), 0);
+        store.save(order);
+    }
+
+    public void deliver(String orderId, int minutes) {
+        if (minutes <= 0) throw new IllegalArgumentException("Tiempo de traslado inválido");
+        Order order = findOrder(orderId);
+        if (order == null) throw new IllegalArgumentException("Pedido desconocido: " + orderId);
+        if (order.getStatus() == OrderStatus.DELIVERED) return;
+        order.markDelivered(clock.instant(), minutes);
         store.save(order);
     }
 
@@ -292,9 +318,10 @@ public final class OrderService {
                 destination, lines, reservations);
     }
 
-    private OrderResult rejectWithoutReservations(String id, long sequence, OrderLine[] lines,
+    private OrderResult rejectWithoutReservations(String key, String[] codes, int[] quantities, String id, long sequence, OrderLine[] lines,
                                                   String destination, String reason) {
         Order order = newOrder(id, sequence, lines, destination, new OrderReservation[0]);
+        order.rememberRequest(key,codes,quantities);
         order.cancel(reason);
         track(order);
         return OrderResult.rejected(order, "Order cancelled: " + reason);

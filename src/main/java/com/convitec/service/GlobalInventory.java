@@ -141,8 +141,16 @@ public final class GlobalInventory {
             if (available > 0) stock[count++] = new BranchStock(branch, available);
         }
         stock = java.util.Arrays.copyOf(stock, count);
-        java.util.Arrays.sort(stock, java.util.Comparator.comparingInt(BranchStock::getAvailable)
-                .reversed().thenComparing(BranchStock::getBranchCode));
+        // Inserción estable por disponibilidad; el recorrido previo ya ordenó los códigos.
+        for (int i = 1; i < stock.length; i++) {
+            BranchStock actual = stock[i];
+            int j = i;
+            while (j > 0 && stock[j-1].available < actual.available) {
+                stock[j] = stock[j-1];
+                j--;
+            }
+            stock[j] = actual;
+        }
         return stock;
     }
 

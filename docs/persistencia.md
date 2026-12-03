@@ -1,6 +1,6 @@
 # ConviTEC Diseño de la persistencia local
 
-**Versión integrada.** Este documento conserva la propuesta de diseño. La guía [PRUEBA.md](../PRUEBA.md) describe los comandos y archivos implementados, la versión por sede de los avisos completos y la recuperación de pedidos. La validación con el grafo real queda pendiente.
+**Versión integrada.** Este documento conserva la propuesta de diseño. La guía [PRUEBA.md](../PRUEBA.md) describe los comandos y archivos implementados, la versión por sede de los avisos completos y la recuperación de pedidos. La versión actual usa el grafo real y registra la venta en el pedido entregado. La guía distingue el diseño inicial del comportamiento implementado.
 
 ## 1. Objetivo
 
@@ -37,7 +37,7 @@ Cada sede tiene una carpeta `data/<codigo>/`, por ejemplo `data/LIB/`. El códig
 
 Los archivos `inventario.json` y `pedidos.json` son los que sostienen la recuperación. `inventario_global.json` podría reconstruirse con `SolicitarInventario`, pero se guarda para que la consulta del catálogo global funcione al arrancar, antes de recibir respuestas.
 
-El grafo de rutas (`grafo.json`) es un archivo compartido de solo lectura que carga el módulo de rutas. No pertenece a la persistencia de la sede.
+El grafo de rutas (`rutas.json`) es un archivo compartido de solo lectura que carga el módulo de rutas. No pertenece a la persistencia de la sede.
 
 **Por qué las reservas van dentro de `inventario.json`.** La existencia, la cantidad apartada y las reservas cambian siempre juntas. Si estuvieran en archivos distintos, un cierre entre dos escrituras dejaría un archivo con la reserva y otro sin el descuento. En un solo archivo, la escritura atómica las deja siempre consistentes.
 

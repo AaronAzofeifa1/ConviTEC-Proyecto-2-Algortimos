@@ -29,12 +29,16 @@ import java.util.concurrent.TimeUnit;
 
 public final class PruebaReservas {
     private static final Gson JSON = new Gson();
-    private static final String EXCHANGE = "convitec";
+    private static final String EXCHANGE = System.getenv().getOrDefault("CONVITEC_ESPACIO","convitec");
     private static final String GLOBAL = "inventario.global";
     private static final String CAFE = "CAFE-01";
 
     public static void main(String[] args) throws Exception {
         Properties sedes = cargarSedes();
+        if (args.length == 2 && args[0].equals("origen")) {
+            System.out.println(String.join(" / ", new Rutas().sedesCercanas(args[1])));
+            return;
+        }
         if (args.length >= 2 && Pedidos.esComando(args[0])) {
             Pedidos.ejecutar(codigo(sedes, args[1]), args);
             return;
@@ -44,20 +48,11 @@ public final class PruebaReservas {
             boolean alta = args[0].equals("alta");
             if (args.length != (alta ? 9 : 5))
                 throw new IllegalArgumentException("alta SEDE ID CODIGO CANTIDAD NOMBRE DESCRIPCION CATEGORIA PRECIO | reponer SEDE ID CODIGO CANTIDAD");
-            Mensaje m = mensaje(alta ? "AltaProducto" : "Reponer", sede, sede);
-            m.idMensaje = "ENT-" + args[2];
-            m.payload = new Mensaje.Datos();
-            m.payload.codigoProducto = args[3];
-            m.payload.cantidad = Integer.parseInt(args[4]);
-            if (alta) {
-                m.payload.nombre = args[5];
-                m.payload.descripcion = args[6];
-                m.payload.categoria = args[7];
-                m.payload.precio = new BigDecimal(args[8]);
-            }
-            try (Connection conexion = fabrica().newConnection()) {
-                System.out.println(json(enviar(conexion, m)));
-            }
+            int cantidad = Integer.parseInt(args[4]);
+            Mensaje respuesta = alta
+                    ? Catalogo.alta(sede,args[2],args[3],cantidad,args[5],args[6],args[7],new BigDecimal(args[8]))
+                    : Catalogo.reponer(sede,args[2],args[3],cantidad);
+            System.out.println(json(respuesta));
             return;
         }
         // Compatibilidad con los comandos de la primera práctica.
@@ -84,15 +79,12 @@ public final class PruebaReservas {
                 Arrays.copyOfRange(args, 3, args.length));
         ConnectionFactory fabrica = fabrica();
         if (consulta) {
-            try (Connection conexion = fabrica.newConnection()) {
-                Mensaje r = enviar(conexion, mensaje("ConsultarCatalogo", origen, origen));
-                for (InventarioGlobal.Vista v : r.catalogo) {
-                    if (v.version == null) System.out.println(v.sede + " | sin información");
-                    else if (v.productos.length == 0) System.out.println(v.sede + " | catálogo vacío");
-                    else for (InventarioGlobal.Articulo a : v.productos)
-                        System.out.printf("%s | %s | %s | %s CRC | disponibles=%d | versión=%d%n",
-                                v.sede, a.codigo, a.nombre, a.precio.toPlainString(), a.disponible, v.version);
-                }
+            for (InventarioGlobal.Vista v : Catalogo.consultar(origen)) {
+                if (v.version == null) System.out.println(v.sede + " | sin información");
+                else if (v.productos.length == 0) System.out.println(v.sede + " | catálogo vacío");
+                else for (InventarioGlobal.Articulo a : v.productos)
+                    System.out.printf("%s | %s | %s | %s CRC | disponibles=%d | versión=%d%n",
+                            v.sede, a.codigo, a.nombre, a.precio.toPlainString(), a.disponible, v.version);
             }
             return;
         }
@@ -139,7 +131,7 @@ public final class PruebaReservas {
         return fabrica;
     }
 
-    private static Properties cargarSedes() throws IOException {
+    static Properties cargarSedes() throws IOException {
         Properties sedes = new Properties();
         String archivo = System.getenv("CONVITEC_SEDES");
         try (InputStream entrada = archivo == null || archivo.isBlank()
@@ -175,7 +167,7 @@ public final class PruebaReservas {
             servicio = ServicioReservas.recuperar(archivo, sede, inventario);
         }
         // Un único consumidor por sede. La cola sobrevive a un cierre de la aplicación.
-        String cola = canal.queueDeclare("convitec.persistencia." + sede, true, false, false, null).getQueue();
+        String cola = canal.queueDeclare(EXCHANGE + ".persistencia." + sede, true, false, false, null).getQueue();
         canal.queueBind(cola, EXCHANGE, "sede." + sede);
         canal.queueBind(cola, EXCHANGE, GLOBAL);
         InventarioGlobal global = new InventarioGlobal(carpeta, sede, sedes);

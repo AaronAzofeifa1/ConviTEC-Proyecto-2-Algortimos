@@ -4,13 +4,6 @@ import com.convitec.model.Availability;
 import com.convitec.model.Branch;
 import com.convitec.model.Product;
 import com.convitec.order.*;
-import grafo.DeliveryRoute;
-import grafo.DeliveryService;
-import grafo.Graph;
-import grafo.GraphLoader;
-import grafo.GraphRouteChecker;
-import grafo.SedeFinder;
-import grafo.SedeLocations;
 import com.convitec.service.GlobalInventory;
 import com.convitec.service.InventoryService;
 import com.rabbitmq.client.Connection;
@@ -28,6 +21,10 @@ public final class Pedidos {
     private final RouteChecker rutas;
     private final String ubicacion;
 
+    public Pedidos(String sede, Rutas mapa) {
+        this(sede, mapa.ubicacion(sede), mapa);
+    }
+
     public Pedidos(String sede, String ubicacion, RouteChecker rutas) {
         this.sede = sede;
         this.ubicacion = ubicacion;
@@ -35,8 +32,17 @@ public final class Pedidos {
     }
 
     public OrderResult registrarPedido(String[] productos, int[] cantidades, String destino) throws Exception {
+        return registrarPedido(null,productos,cantidades,destino);
+    }
+
+    public OrderResult registrarPedido(String idSolicitud, String[] productos, int[] cantidades, String destino) throws Exception {
+        if (rutas instanceof Rutas) {
+            Rutas mapa = (Rutas) rutas;
+            try { mapa.seleccionarSede(destino == null ? "" : destino.trim(),sede); }
+            catch (IllegalArgumentException ex) { return OrderResult.invalid(ex.getMessage()); }
+        }
         try (Connection conexion = PruebaReservas.fabrica().newConnection()) {
-            return operar(conexion, true, servicio -> servicio.registerOrder(productos, cantidades, destino));
+            return operar(conexion, true, servicio -> servicio.registerOrder(idSolicitud, productos, cantidades, destino));
         }
     }
 
@@ -48,15 +54,20 @@ public final class Pedidos {
         return operar(null, false, OrderService::getOrderHistory);
     }
 
-    /** Marca un pedido aceptado como entregado (todas sus unidades deben estar confirmadas). */
-    public void marcarEntregado(String idPedido) throws Exception {
-        operar(null, false, servicio -> {
-            servicio.markDelivered(idPedido);
-            return null;
-        });
+    public Reparto iniciarSalida(String fecha,String hora) throws Exception {
+        if (!(rutas instanceof Rutas)) throw new IllegalStateException("Se necesita el grafo real");
+        return operar(null,false,servicio -> Reparto.iniciar(ArchivoJson.carpeta(sede),(Rutas)rutas,sede,fecha,hora,servicio));
     }
 
-    private interface Accion<T> { T aplicar(OrderService servicio); }
+    public Reparto confirmarParada(String fecha,String hora,int numero) throws Exception {
+        return operar(null,false,servicio -> Reparto.confirmar(ArchivoJson.carpeta(sede),fecha,hora,numero,servicio));
+    }
+
+    public Order[] listarVentas() throws Exception { return Reportes.ventas(listarHistorialPedidos()); }
+    public Reportes.Ingreso productoEstrella() throws Exception { return Reportes.estrella(listarVentas()); }
+    public Order[] peoresPedidos() throws Exception { return Reportes.peores(listarVentas()); }
+
+    private interface Accion<T> { T aplicar(OrderService servicio) throws Exception; }
 
     private <T> T operar(Connection conexion, boolean consultarCatalogo, Accion<T> accion) throws Exception {
         Path carpeta = ArchivoJson.carpeta(sede);
@@ -99,17 +110,40 @@ public final class Pedidos {
     }
 
     static boolean esComando(String comando) {
-        return comando.equals("pedido") || comando.equals("pendientes") || comando.equals("historial")
-                || comando.equals("entregas") || comando.equals("entregado");
+        switch (comando) {
+            case "pedido": case "pedido-id": case "pendientes": case "historial": case "salida":
+            case "entregar": case "ventas": case "estrella": case "peores": return true;
+            default: return false;
+        }
     }
 
     static void ejecutar(String sede, String[] args) throws Exception {
-        Graph grafo = GraphLoader.fromJson("rutas.json");
-        String ubicacion = SedeLocations.locationOf(sede);
-        Pedidos pedidos = new Pedidos(sede, ubicacion, new GraphRouteChecker(grafo));
-        if (args[0].equals("pedido")) {
-            if (args.length < 5 || (args.length - 3) % 2 != 0)
-                throw new IllegalArgumentException("pedido SEDE DESTINO PRODUCTO CANTIDAD [PRODUCTO CANTIDAD ...]");
+        Pedidos pedidos = new Pedidos(sede,new Rutas());
+        switch (args[0]) {
+            case "salida":
+                if (args.length != 4) throw new IllegalArgumentException("salida SEDE FECHA HORA");
+                System.out.println(pedidos.iniciarSalida(args[2],args[3])); return;
+            case "entregar":
+                if (args.length != 5) throw new IllegalArgumentException("entregar SEDE FECHA HORA PARADA");
+                System.out.println(pedidos.confirmarParada(args[2],args[3],Integer.parseInt(args[4]))); return;
+            case "estrella":
+                Reportes.Ingreso e=pedidos.productoEstrella();
+                System.out.println(e==null?"Sin ventas.":e); return;
+            case "peores": case "ventas":
+                Order[] ventas=args[0].equals("ventas")?pedidos.listarVentas():pedidos.peoresPedidos();
+                for (Order o : ventas) imprimir(o);
+                if (ventas.length==0) System.out.println("Sin ventas.");
+                return;
+            default: break;
+        }
+        if (args[0].equals("pedido") || args[0].equals("pedido-id")) {
+            String clave=null;
+            if (args[0].equals("pedido-id") && args.length>=3) {
+                clave=args[2];
+                args=Arrays.copyOfRange(args,1,args.length);
+            }
+            if (args.length<5 || (args.length-3)%2!=0)
+                throw new IllegalArgumentException("pedido SEDE DESTINO PRODUCTO CANTIDAD ... | pedido-id SEDE ID DESTINO PRODUCTO CANTIDAD ...");
             int n = (args.length - 3) / 2;
             String[] productos = new String[n];
             int[] cantidades = new int[n];
@@ -117,18 +151,9 @@ public final class Pedidos {
                 productos[i] = args[3 + 2*i];
                 cantidades[i] = Integer.parseInt(args[4 + 2*i]);
             }
-            SedeFinder.requireNearest(grafo, ubicacion, args[2]);
-            OrderResult r = pedidos.registrarPedido(productos, cantidades, args[2]);
+            OrderResult r = pedidos.registrarPedido(clave,productos, cantidades, args[2]);
             System.out.println(r.getMessage());
             if (r.getOrder() != null) imprimir(r.getOrder());
-        } else if (args[0].equals("entregado")) {
-            if (args.length != 3)
-                throw new IllegalArgumentException("entregado SEDE ID_PEDIDO");
-            pedidos.marcarEntregado(args[2]);
-            System.out.println("Pedido " + args[2] + " marcado como entregado.");
-        } else if (args[0].equals("entregas")) {
-            DeliveryRoute ruta = new DeliveryService(grafo).planDeliveries(ubicacion, pedidos.listarPendientes());
-            System.out.println(ruta);
         } else {
             Order[] lista = args[0].equals("historial") ? pedidos.listarHistorialPedidos() : pedidos.listarPendientes();
             for (Order o : lista) imprimir(o);
@@ -138,6 +163,17 @@ public final class Pedidos {
 
     private static void imprimir(Order o) {
         System.out.println(o + " | " + o.getTotal() + " CRC");
+        if (o.getDeliveredAt() != null) {
+            System.out.println("Venta " + o.getDeliveredAt() + " | " + o.getTravelMinutes()+" min");
+            for (OrderLine linea : o.getLines()) {
+                System.out.printf("  %s x %d a %s CRC = %s CRC%n", linea.getProductCode(),linea.getQuantity(),
+                        linea.getUnitPrice(),linea.getSubtotal());
+            }
+            if (o.getTravelMinutes()>0) {
+                System.out.println("Rendimiento: " + o.getTotal().divide(
+                        java.math.BigDecimal.valueOf(o.getTravelMinutes()),2,java.math.RoundingMode.HALF_UP)+" CRC/min");
+            }
+        }
         if (o.getCancelReason() != null) System.out.println(o.getCancelReason());
         for (OrderReservation r : o.getReservations())
             System.out.printf("  %s | %s | %s x %d | %s%n", r.getReservationId(),
