@@ -11,8 +11,11 @@ import com.convitec.structures.AvlTree;
 
 /** Una instancia por sede. El inventario es el mismo que usa el backend local. */
 public final class ServicioReservas {
+    private final AvlTree<String, Mensaje> entradas = new AvlTree<>();
     private final InventoryService inventario;
     private final String sede;
+    private long version = 1;
+
     private final AvlTree<String, Reserva> reservas = new AvlTree<>();
 
     private static final class Reserva {
@@ -36,13 +39,16 @@ public final class ServicioReservas {
     public ServicioReservas(String sede, InventoryService inventario) {
         this.sede = sede;
         this.inventario = inventario;
+        inventario.setAvailabilityListener(cambio -> version++);
     }
 
     private static final class Estado {
         Integer formato;
+        Long version;
         String sede;
         Existencias[] productos;
         Reserva[] reservas;
+        Mensaje[] entradas;
     }
 
     private static final class Existencias {
@@ -62,9 +68,22 @@ public final class ServicioReservas {
         }
     }
 
+    synchronized long version() { return version; }
+
+    synchronized InventarioGlobal.Vista vistaLocal() {
+        InventarioGlobal.Vista v = new InventarioGlobal.Vista();
+        v.sede = sede;
+        v.version = version;
+        InventoryItem[] items = inventario.listItems();
+        v.productos = new InventarioGlobal.Articulo[items.length];
+        for (int i = 0; i < items.length; i++) v.productos[i] = new InventarioGlobal.Articulo(items[i]);
+        return v;
+    }
+
     synchronized void guardar(Path archivo) throws IOException {
         Estado e = new Estado();
         e.formato = 1;
+        e.version = version;
         e.sede = sede;
         InventoryItem[] items = inventario.listItems();
         e.productos = new Existencias[items.length];
@@ -72,6 +91,9 @@ public final class ServicioReservas {
         e.reservas = new Reserva[reservas.size()];
         int[] indice = {0};
         reservas.forEachInOrder(r -> e.reservas[indice[0]++] = r);
+        e.entradas = new Mensaje[entradas.size()];
+        indice[0] = 0;
+        entradas.forEachInOrder(m -> e.entradas[indice[0]++] = m);
         ArchivoJson.guardar(archivo, e);
     }
 
@@ -81,6 +103,8 @@ public final class ServicioReservas {
             verificar(Integer.valueOf(1).equals(e.formato) && sede.equals(e.sede)
                     && e.productos != null && e.reservas != null);
             ServicioReservas servicio = new ServicioReservas(sede, inventario);
+            long versionGuardada = e.version == null ? 1 : e.version;
+            verificar(versionGuardada >= 1);
             for (Existencias p : e.productos) {
                 verificar(p.existencia != null && p.apartada != null && p.apartada >= 0
                         && p.apartada <= p.existencia);
@@ -101,6 +125,10 @@ public final class ServicioReservas {
             for (Existencias p : e.productos) {
                 verificar(inventario.getItem(p.codigo).getReservedQuantity() == p.apartada);
             }
+            if (e.entradas != null) {
+                for (Mensaje m : e.entradas) verificar(servicio.entradas.insert(m.idMensaje, m));
+            }
+            servicio.version = versionGuardada;
             return servicio;
         } catch (RuntimeException ex) {
             throw new IOException("Estado inconsistente en " + archivo, ex);
@@ -144,6 +172,8 @@ public final class ServicioReservas {
                 } else if ("apartada".equals(r.estado)) {
                     inventario.release(r.producto, r.cantidad);
                     r.estado = "liberada";
+                } else if ("rechazada".equals(r.estado)) {
+                    return responder(m, "sin_apartado", r.motivo);
                 }
                 break;
             default:
@@ -198,6 +228,33 @@ public final class ServicioReservas {
         respuesta.payload.idReserva = m.payload.idReserva;
         respuesta.payload.resultado = resultado;
         respuesta.payload.motivo = motivo;
+        return respuesta;
+    }
+
+    synchronized Mensaje entrada(Mensaje m) {
+        if (!sede.equals(m.origen) || !sede.equals(m.destino) || vacio(m.idMensaje)
+                || m.payload == null || vacio(m.payload.codigoProducto)
+                || m.payload.cantidad == null || m.payload.cantidad <= 0)
+            throw new IllegalArgumentException("Entrada de inventario incompleta.");
+        Mensaje anterior = entradas.find(m.idMensaje);
+        if (anterior != null) {
+            if (!PruebaReservas.json(anterior).equals(PruebaReservas.json(m)))
+                throw new IllegalArgumentException("Identificador de entrada reutilizado con otros datos.");
+        } else {
+            if ("AltaProducto".equals(m.tipo)) {
+                Product p = new Product(m.payload.codigoProducto, m.payload.nombre, m.payload.descripcion,
+                        m.payload.categoria, m.payload.precio);
+                if (!inventario.registerProduct(p, m.payload.cantidad))
+                    throw new IllegalArgumentException("Ya existe el producto. Usá reponer.");
+            } else {
+                if (!inventario.hasProduct(m.payload.codigoProducto))
+                    throw new IllegalArgumentException("Producto desconocido. Usá alta.");
+                inventario.addStock(m.payload.codigoProducto, m.payload.cantidad);
+            }
+            entradas.insert(m.idMensaje, m);
+        }
+        Mensaje respuesta = responder(m, "registrada", null);
+        respuesta.tipo = "EntradaRegistrada";
         return respuesta;
     }
 

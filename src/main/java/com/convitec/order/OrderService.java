@@ -4,7 +4,6 @@ import com.convitec.model.Branch;
 import com.convitec.model.Product;
 import com.convitec.service.GlobalInventory;
 import com.convitec.service.InventoryService;
-import com.convitec.service.ProductNotFoundException;
 import com.convitec.structures.AvlTree;
 import java.time.Clock;
 import java.util.function.Supplier;
@@ -68,6 +67,13 @@ public final class OrderService {
         this.gateway = gateway;
         this.store = store;
         this.clock = clock;
+        for (Order order : store.load()) {
+            if (!localBranch.getCode().equals(order.getBranchCode())
+                    || !orders.insert(order.getSequence(), order)) {
+                throw new IllegalStateException("Historial incompatible con la sede");
+            }
+            lastSequence = Math.max(lastSequence, order.getSequence());
+        }
     }
 
     /**
@@ -269,7 +275,7 @@ public final class OrderService {
 
     private static OrderReservation newReservation(String orderId, int index, String branchCode,
                                                    String productCode, int quantity) {
-        String id = String.format("RES-%s-%02d", orderId, index + 1);
+        String id = String.format("ORD-%s-%02d", orderId, index + 1);
         return new OrderReservation(id, branchCode, productCode, quantity);
     }
 
@@ -306,44 +312,14 @@ public final class OrderService {
 
     /** Reserves local units first, then asks the other branches. Returns null, or why it failed. */
     private String reserveAll(Order order) {
-        OrderReservation[] reservations = order.getReservations();
-        for (OrderReservation reservation : reservations) {
-            if (isLocal(reservation)) {
-                String failure = reserveLocal(order, reservation);
-                if (failure != null) {
-                    return failure;
-                }
-            }
-        }
-        for (OrderReservation reservation : reservations) {
-            if (!isLocal(reservation)) {
-                String failure = reserveRemote(order, reservation);
-                if (failure != null) {
-                    return failure;
-                }
-            }
+        for (OrderReservation reservation : order.getReservations()) {
+            String failure = reserveAtSupplier(order, reservation);
+            if (failure != null) return failure;
         }
         return null;
     }
 
-    private String reserveLocal(Order order, OrderReservation reservation) {
-        String failure = null;
-        try {
-            if (inventory.reserve(reservation.getProductCode(), reservation.getQuantity())) {
-                reservation.setStatus(ReservationStatus.RESERVED, null);
-            } else {
-                failure = "Not enough units of " + reservation.getProductCode() + " in this branch";
-                reservation.setStatus(ReservationStatus.REJECTED, failure);
-            }
-        } catch (ProductNotFoundException e) {
-            failure = "Product " + reservation.getProductCode() + " is no longer in this branch";
-            reservation.setStatus(ReservationStatus.REJECTED, failure);
-        }
-        store.save(order);
-        return failure;
-    }
-
-    private String reserveRemote(Order order, OrderReservation reservation) {
+    private String reserveAtSupplier(Order order, OrderReservation reservation) {
         SupplierGateway.Reply reply = ask(() -> gateway.reserve(reservation.getBranchCode(),
                 order.getId(), reservation.getReservationId(),
                 reservation.getProductCode(), reservation.getQuantity()));
@@ -385,20 +361,13 @@ public final class OrderService {
             if (status != ReservationStatus.RESERVED && status != ReservationStatus.REQUESTED) {
                 continue;
             }
-            if (isLocal(reservation)) {
-                if (status == ReservationStatus.RESERVED) {
-                    inventory.release(reservation.getProductCode(), reservation.getQuantity());
-                }
-                reservation.setStatus(ReservationStatus.RELEASED, null);
-            } else {
-                SupplierGateway.Reply reply = ask(() -> gateway.release(reservation.getBranchCode(),
-                        order.getId(), reservation.getReservationId()));
-                if (reply.getResult() == SupplierGateway.Result.NO_RESPONSE) {
-                    pending++;
-                    continue;
-                }
-                reservation.setStatus(ReservationStatus.RELEASED, reply.getReason());
+            SupplierGateway.Reply reply = ask(() -> gateway.release(reservation.getBranchCode(),
+                    order.getId(), reservation.getReservationId()));
+            if (reply.getResult() != SupplierGateway.Result.ACCEPTED) {
+                pending++;
+                continue;
             }
+            reservation.setStatus(ReservationStatus.RELEASED, reply.getReason());
             store.save(order);
         }
         return pending;
@@ -411,28 +380,21 @@ public final class OrderService {
             if (reservation.getStatus() != ReservationStatus.RESERVED) {
                 continue;
             }
-            if (isLocal(reservation)) {
-                inventory.confirmReservation(reservation.getProductCode(), reservation.getQuantity());
-                reservation.setStatus(ReservationStatus.CONFIRMED, null);
-            } else {
-                SupplierGateway.Reply reply = ask(() -> gateway.confirm(reservation.getBranchCode(),
-                        order.getId(), reservation.getReservationId()));
-                if (reply.getResult() != SupplierGateway.Result.ACCEPTED) {
-                    // Kept as RESERVED and retried. A branch that keeps refusing needs manual review.
-                    reservation.setStatus(ReservationStatus.RESERVED, reply.getReason());
-                    pending++;
-                    continue;
-                }
-                reservation.setStatus(ReservationStatus.CONFIRMED, null);
+            SupplierGateway.Reply reply = ask(() -> gateway.confirm(reservation.getBranchCode(),
+                    order.getId(), reservation.getReservationId()));
+            if (reply.getResult() != SupplierGateway.Result.ACCEPTED) {
+                // Kept as RESERVED and retried. A branch that keeps refusing needs manual review.
+                reservation.setStatus(ReservationStatus.RESERVED, reply.getReason());
+                pending++;
+                continue;
             }
+            reservation.setStatus(ReservationStatus.CONFIRMED, null);
             store.save(order);
         }
         return pending;
     }
 
-    private boolean isLocal(OrderReservation reservation) {
-        return reservation.getBranchCode().equals(localBranch.getCode());
-    }
+
 
     /** A failing or silent branch is handled as "no response" instead of breaking the order. */
     private static SupplierGateway.Reply ask(Supplier<SupplierGateway.Reply> call) {

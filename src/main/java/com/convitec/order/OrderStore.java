@@ -9,4 +9,5 @@ package com.convitec.order;
 public interface OrderStore {
 
     void save(Order order);
+    default Order[] load() { return new Order[0]; }
 }

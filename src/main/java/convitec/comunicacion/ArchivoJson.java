@@ -12,6 +12,14 @@ import java.nio.file.*;
 /** El llamador conserva el bloqueo de escritor durante toda la operación. */
 final class ArchivoJson {
     private static final Gson JSON = new GsonBuilder().setPrettyPrinting()
+            .registerTypeAdapter(java.time.Instant.class, new com.google.gson.TypeAdapter<java.time.Instant>() {
+                public void write(com.google.gson.stream.JsonWriter out, java.time.Instant value) throws IOException {
+                    out.value(value.toString());
+                }
+                public java.time.Instant read(com.google.gson.stream.JsonReader in) throws IOException {
+                    return java.time.Instant.parse(in.nextString());
+                }
+            }.nullSafe())
             .setStrictness(Strictness.STRICT).create();
 
     static Path carpeta(String sede) throws IOException {

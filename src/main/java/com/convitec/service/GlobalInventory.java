@@ -105,6 +105,47 @@ public final class GlobalInventory {
         this.local = local;
     }
 
+    public synchronized Product findProduct(String code) {
+        Availability localItem = local.findAvailability(code);
+        if (localItem != null) return localItem.getProduct();
+        String[] branches = findBranchesWithMetadata(code);
+        return branches.length == 0 ? null : getAvailability(branches[0], code).getProduct();
+    }
+
+    private String[] findBranchesWithMetadata(String code) {
+        String[] found = new String[remoteBranches.size()];
+        int[] count = {0};
+        remoteBranches.forEachInOrder(branch -> {
+            if (branch.products.contains(code)) found[count[0]++] = branch.code;
+        });
+        return java.util.Arrays.copyOf(found, count[0]);
+    }
+
+    public static final class BranchStock {
+        private final String branchCode;
+        private final int available;
+        BranchStock(String branchCode, int available) {
+            this.branchCode = branchCode;
+            this.available = available;
+        }
+        public String getBranchCode() { return branchCode; }
+        public int getAvailable() { return available; }
+    }
+
+    public synchronized BranchStock[] findRemoteStock(String code) {
+        String[] branches = findBranchesWithMetadata(code);
+        BranchStock[] stock = new BranchStock[branches.length];
+        int count = 0;
+        for (String branch : branches) {
+            int available = getAvailableQuantity(branch, code);
+            if (available > 0) stock[count++] = new BranchStock(branch, available);
+        }
+        stock = java.util.Arrays.copyOf(stock, count);
+        java.util.Arrays.sort(stock, java.util.Comparator.comparingInt(BranchStock::getAvailable)
+                .reversed().thenComparing(BranchStock::getBranchCode));
+        return stock;
+    }
+
     public String getLocalBranchCode() {
         return localBranchCode;
     }

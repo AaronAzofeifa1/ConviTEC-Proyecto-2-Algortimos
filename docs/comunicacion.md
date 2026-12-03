@@ -1,5 +1,7 @@
 # ConviTEC Diseño de la comunicación entre sedes
 
+**Versión integrada.** Este documento conserva la propuesta de diseño. La guía [PRUEBA.md](../PRUEBA.md) describe los comandos y archivos implementados, la versión por sede de los avisos completos y la recuperación de pedidos. La validación con el grafo real queda pendiente.
+
 ## 1. Objetivo
 
 Las sedes de Liberia, Alajuela, San José y Limón administran sus propios inventarios, cuando una sede recibe un pedido y necesita productos de otra, las dos se comunican usando RabbitMQ, la sede que tiene el producto revisa sus existencias y decide si sí puede reservar las unidades que le piden.

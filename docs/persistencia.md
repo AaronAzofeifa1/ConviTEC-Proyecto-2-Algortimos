@@ -1,5 +1,7 @@
 # ConviTEC Diseño de la persistencia local
 
+**Versión integrada.** Este documento conserva la propuesta de diseño. La guía [PRUEBA.md](../PRUEBA.md) describe los comandos y archivos implementados, la versión por sede de los avisos completos y la recuperación de pedidos. La validación con el grafo real queda pendiente.
+
 ## 1. Objetivo
 
 Cada sede guarda su información en archivos locales para que sus datos sobrevivan al cierre de la aplicación y para que, al reiniciar, pueda reconstruir sus estructuras de datos y continuar los pedidos que había dejado a medias. Este documento define qué se guarda, en qué archivo, con qué formato, en qué orden se escribe y cómo se recupera la sede al arrancar.
