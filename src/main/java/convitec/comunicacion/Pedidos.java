@@ -4,6 +4,13 @@ import com.convitec.model.Availability;
 import com.convitec.model.Branch;
 import com.convitec.model.Product;
 import com.convitec.order.*;
+import grafo.DeliveryRoute;
+import grafo.DeliveryService;
+import grafo.Graph;
+import grafo.GraphLoader;
+import grafo.GraphRouteChecker;
+import grafo.SedeFinder;
+import grafo.SedeLocations;
 import com.convitec.service.GlobalInventory;
 import com.convitec.service.InventoryService;
 import com.rabbitmq.client.Connection;
@@ -84,17 +91,15 @@ public final class Pedidos {
     }
 
     static boolean esComando(String comando) {
-        return comando.equals("pedido") || comando.equals("pendientes") || comando.equals("historial");
+        return comando.equals("pedido") || comando.equals("pendientes") || comando.equals("historial")
+                || comando.equals("entregas");
     }
 
     static void ejecutar(String sede, String[] args) throws Exception {
-        String destinos = System.getenv("CONVITEC_DESTINOS_PRUEBA");
-        RouteChecker prueba = (origen, destino) -> Arrays.stream(destinos.split(","))
-                .anyMatch(valor -> valor.trim().equalsIgnoreCase(destino));
-        Pedidos pedidos = new Pedidos(sede, sede, prueba);
+        Graph grafo = GraphLoader.fromJson("rutas.json");
+        String ubicacion = SedeLocations.locationOf(sede);
+        Pedidos pedidos = new Pedidos(sede, ubicacion, new GraphRouteChecker(grafo));
         if (args[0].equals("pedido")) {
-            if (destinos == null || destinos.isBlank())
-                throw new IllegalArgumentException("Grafo pendiente. Configurá CONVITEC_DESTINOS_PRUEBA en esta terminal.");
             if (args.length < 5 || (args.length - 3) % 2 != 0)
                 throw new IllegalArgumentException("pedido SEDE DESTINO PRODUCTO CANTIDAD [PRODUCTO CANTIDAD ...]");
             int n = (args.length - 3) / 2;
@@ -104,9 +109,13 @@ public final class Pedidos {
                 productos[i] = args[3 + 2*i];
                 cantidades[i] = Integer.parseInt(args[4 + 2*i]);
             }
+            SedeFinder.requireNearest(grafo, ubicacion, args[2]);
             OrderResult r = pedidos.registrarPedido(productos, cantidades, args[2]);
             System.out.println(r.getMessage());
             if (r.getOrder() != null) imprimir(r.getOrder());
+        } else if (args[0].equals("entregas")) {
+            DeliveryRoute ruta = new DeliveryService(grafo).planDeliveries(ubicacion, pedidos.listarPendientes());
+            System.out.println(ruta);
         } else {
             Order[] lista = args[0].equals("historial") ? pedidos.listarHistorialPedidos() : pedidos.listarPendientes();
             for (Order o : lista) imprimir(o);

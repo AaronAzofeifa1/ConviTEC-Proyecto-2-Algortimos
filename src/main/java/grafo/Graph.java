@@ -28,7 +28,7 @@ public class Graph {
                 throw new IllegalArgumentException("Vertex name " + i + " is null.");
             }
             for (int j = 0; j < i; j++) {
-                if (vertexNames[j].equals(vertexNames[i])) {
+                if (vertexNames[j].equalsIgnoreCase(vertexNames[i])) {
                     throw new IllegalArgumentException("Duplicate vertex name: " + vertexNames[i]);
                 }
             }
@@ -49,10 +49,10 @@ public class Graph {
         return names[v];
     }
 
-    /** Returns the number of the vertex with this name, or -1 if there isn't one. */
+    /** Returns the number of the vertex with this name (ignoring upper/lower case), or -1 if there isn't one. */
     public int getIndex(String name) {
         for (int i = 0; i < names.length; i++) {
-            if (names[i].equals(name)) {
+            if (names[i].equalsIgnoreCase(name)) {
                 return i;
             }
         }
