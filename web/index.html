@@ -84,7 +84,7 @@
         <button onclick="cargarPendientes()">Actualizar</button>
         <table class="tabla">
             <thead>
-            <tr><th>#</th><th>Fecha</th><th>Productos</th><th>Destino</th><th>Total</th></tr>
+            <tr><th>#</th><th>Fecha</th><th>Productos</th><th>Destino</th><th>Total</th><th></th></tr>
             </thead>
             <tbody id="tabla-pendientes"></tbody>
         </table>
@@ -93,16 +93,46 @@
     <!-- ===== HISTORIAL DE PEDIDOS ===== -->
     <section id="historial" class="seccion">
         <h1>Historial de pedidos</h1>
+        <button onclick="cargarHistorial()">Actualizar</button>
+        <table class="tabla">
+            <thead>
+            <tr><th>#</th><th>Fecha</th><th>Productos</th><th>Destino</th><th>Total</th><th>Estado</th></tr>
+            </thead>
+            <tbody id="tabla-historial"></tbody>
+        </table>
     </section>
 
     <!-- ===== HISTORIAL DE VENTAS ===== -->
     <section id="ventas" class="seccion">
         <h1>Historial de ventas</h1>
+        <button onclick="cargarVentas()">Actualizar</button>
+        <table class="tabla">
+            <thead>
+            <tr><th>Pedido</th><th>Fecha de entrega</th><th>Productos</th><th>Monto total</th></tr>
+            </thead>
+            <tbody id="tabla-ventas"></tbody>
+        </table>
+        <p class="total">Ingresos de la sede: ₡<span id="ingresos">0</span></p>
     </section>
 
     <!-- ===== ESTADÍSTICAS ===== -->
     <section id="estadisticas" class="seccion">
         <h1>Estadísticas</h1>
+        <button onclick="cargarEstadisticas()">Actualizar</button>
+
+        <h2>Producto estrella</h2>
+        <div class="tarjeta">
+            <p id="producto-estrella"></p>
+        </div>
+
+        <h2>Peores pedidos</h2>
+        <p>Rendimiento = monto de la venta (₡) / tiempo de traslado (min). Primero los de menor rendimiento.</p>
+        <table class="tabla">
+            <thead>
+            <tr><th>Pedido</th><th>Fecha de entrega</th><th>Monto</th><th>Traslado</th><th>Rendimiento</th></tr>
+            </thead>
+            <tbody id="tabla-peores"></tbody>
+        </table>
     </section>
 
 </main>

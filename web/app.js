@@ -139,14 +139,22 @@ async function confirmarPedido() {
     let detalle = "";
     let total = 0;
     pedido.forEach(item => {
-        detalle += `${item.cantidad} × ${item.producto.nombre}, `;
+        // Incluye el precio unitario: la venta lo necesita (enunciado pág. 3)
+        detalle += `${item.cantidad} × ${item.producto.nombre} (₡${item.producto.precio} c/u), `;
         total += item.producto.precio * item.cantidad;
     });
     detalle = detalle.slice(0, -2);
 
+    // Versión "para la máquina": código:cantidad, la usa el producto estrella
+    let lineas = "";
+    pedido.forEach(item => {
+        lineas += `${item.producto.codigo}:${item.cantidad},`;
+    });
+    lineas = lineas.slice(0, -1);
+
     const r = await fetch("/api/pedidos", {
         method: "POST",
-        body: new URLSearchParams({ destino: destino, detalle: detalle, total: total })
+        body: new URLSearchParams({ destino: destino, detalle: detalle, total: total, lineas: lineas })
     });
     const res = await r.json();
 
@@ -159,6 +167,7 @@ async function confirmarPedido() {
         dibujarPedido();
         cargarPendientes();
     }
+    cargarHistorial();   // aceptado o rechazado, siempre entra al historial
 }
 llenarProductos();
 
@@ -169,11 +178,91 @@ async function cargarPendientes() {
     const tabla = document.getElementById("tabla-pendientes");
     tabla.innerHTML = "";
     if (pendientes.length === 0) {
-        tabla.innerHTML = "<tr><td colspan='5'>No hay pedidos pendientes</td></tr>";
+        tabla.innerHTML = "<tr><td colspan='6'>No hay pedidos pendientes</td></tr>";
         return;
     }
     pendientes.forEach(p => {
-        tabla.innerHTML += `<tr><td>${p.numero}</td><td>${p.fecha}</td><td>${p.detalle}</td><td>${p.destino}</td><td>₡${p.total}</td></tr>`;
+        tabla.innerHTML += `<tr><td>${p.numero}</td><td>${p.fecha}</td><td>${p.detalle}</td><td>${p.destino}</td><td>₡${p.total}</td>
+            <td><button onclick="entregarPedido(${p.numero})">Entregar</button></td></tr>`;
     });
 }
 cargarPendientes();
+
+// ===== Entregar (temporal, hasta que esté Dijkstra) =====
+async function entregarPedido(numero) {
+    // Temporal: el tiempo lo escribe el dependiente. Cuando esté Dijkstra, lo calcula él.
+    const minutos = prompt("¿Cuántos minutos tardó el traslado? (temporal, hasta que esté Dijkstra)", "60");
+    if (minutos === null) return;   // canceló
+    const r = await fetch("/api/entregar", {
+        method: "POST",
+        body: new URLSearchParams({ numero: numero, minutos: minutos })
+    });
+    const res = await r.json();
+    if (!res.ok) alert(res.mensaje);
+    cargarPendientes();
+    cargarHistorial();
+    cargarVentas();
+    cargarEstadisticas();
+}
+
+// ===== Historial de pedidos =====
+async function cargarHistorial() {
+    const r = await fetch("/api/historial");
+    const pedidos = await r.json();
+    const tabla = document.getElementById("tabla-historial");
+    tabla.innerHTML = "";
+    if (pedidos.length === 0) {
+        tabla.innerHTML = "<tr><td colspan='6'>Todavía no hay pedidos registrados</td></tr>";
+        return;
+    }
+    pedidos.forEach(p => {
+        tabla.innerHTML += `<tr><td>${p.numero}</td><td>${p.fecha}</td><td>${p.detalle}</td>
+            <td>${p.destino}</td><td>₡${p.total}</td><td>${p.estado}</td></tr>`;
+    });
+}
+cargarHistorial();
+
+// ===== Historial de ventas =====
+async function cargarVentas() {
+    const r = await fetch("/api/ventas");
+    const ventas = await r.json();
+    const tabla = document.getElementById("tabla-ventas");
+    tabla.innerHTML = "";
+    let ingresos = 0;
+    if (ventas.length === 0) {
+        tabla.innerHTML = "<tr><td colspan='4'>Todavía no hay ventas</td></tr>";
+    }
+    ventas.forEach(v => {
+        ingresos += v.total;
+        tabla.innerHTML += `<tr><td>#${v.pedido}</td><td>${v.fecha}</td><td>${v.detalle}</td><td>₡${v.total}</td></tr>`;
+    });
+    document.getElementById("ingresos").textContent = ingresos;
+}
+cargarVentas();
+
+// ===== Estadísticas =====
+async function cargarEstadisticas() {
+    const r = await fetch("/api/estadisticas");
+    const datos = await r.json();
+
+    // Producto estrella
+    const estrella = document.getElementById("producto-estrella");
+    if (datos.estrella === null) {
+        estrella.textContent = "Todavía no hay ventas.";
+    } else {
+        const e = datos.estrella;
+        estrella.innerHTML = `⭐ <b>${e.nombre}</b> (${e.codigo}): ${e.unidades} unidades vendidas, ₡${e.ingresos} en ingresos.`;
+    }
+
+    // Peores pedidos
+    const tabla = document.getElementById("tabla-peores");
+    tabla.innerHTML = "";
+    if (datos.peores.length === 0) {
+        tabla.innerHTML = "<tr><td colspan='5'>Todavía no hay pedidos entregados con tiempo de traslado</td></tr>";
+    }
+    datos.peores.forEach(p => {
+        tabla.innerHTML += `<tr><td>#${p.pedido}</td><td>${p.fecha}</td><td>₡${p.total}</td>
+            <td>${p.minutos} min</td><td>₡${p.rendimiento} / min</td></tr>`;
+    });
+}
+cargarEstadisticas();
