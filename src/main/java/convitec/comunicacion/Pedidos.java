@@ -48,6 +48,14 @@ public final class Pedidos {
         return operar(null, false, OrderService::getOrderHistory);
     }
 
+    /** Marca un pedido aceptado como entregado (todas sus unidades deben estar confirmadas). */
+    public void marcarEntregado(String idPedido) throws Exception {
+        operar(null, false, servicio -> {
+            servicio.markDelivered(idPedido);
+            return null;
+        });
+    }
+
     private interface Accion<T> { T aplicar(OrderService servicio); }
 
     private <T> T operar(Connection conexion, boolean consultarCatalogo, Accion<T> accion) throws Exception {
@@ -92,7 +100,7 @@ public final class Pedidos {
 
     static boolean esComando(String comando) {
         return comando.equals("pedido") || comando.equals("pendientes") || comando.equals("historial")
-                || comando.equals("entregas");
+                || comando.equals("entregas") || comando.equals("entregado");
     }
 
     static void ejecutar(String sede, String[] args) throws Exception {
@@ -113,6 +121,11 @@ public final class Pedidos {
             OrderResult r = pedidos.registrarPedido(productos, cantidades, args[2]);
             System.out.println(r.getMessage());
             if (r.getOrder() != null) imprimir(r.getOrder());
+        } else if (args[0].equals("entregado")) {
+            if (args.length != 3)
+                throw new IllegalArgumentException("entregado SEDE ID_PEDIDO");
+            pedidos.marcarEntregado(args[2]);
+            System.out.println("Pedido " + args[2] + " marcado como entregado.");
         } else if (args[0].equals("entregas")) {
             DeliveryRoute ruta = new DeliveryService(grafo).planDeliveries(ubicacion, pedidos.listarPendientes());
             System.out.println(ruta);
