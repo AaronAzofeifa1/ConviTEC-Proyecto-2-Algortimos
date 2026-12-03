@@ -1,3 +1,5 @@
+package convitec.grafo;
+
 /**
  * A weighted, undirected graph stored as an adjacency matrix.
  * Vertices are numbered 0 to n-1, and each vertex has a name.

@@ -1,10 +1,12 @@
+package convitec.grafo;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 
 /**
- * Builds a Graph from a JSON file like rutas.json.
+ * Builds a convitec.grafo.Graph from a JSON file like rutas.json.
  * Each route in the file looks like:
  *   { "origen": "A", "destino": "B", "ruta": "R01", "tiempo_min": 65 }
  * The JSON is read by hand (no JSON library), which works because

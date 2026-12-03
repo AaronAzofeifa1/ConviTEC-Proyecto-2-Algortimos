@@ -1,3 +1,5 @@
+package convitec.grafo;
+
 /**
  * A delivery order. For routing we only care about where it's going,
  * so that's all it stores for now. Other details (customer, items, etc.)

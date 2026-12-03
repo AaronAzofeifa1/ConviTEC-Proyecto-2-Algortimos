@@ -1,3 +1,5 @@
+package convitec.grafo;
+
 /**
  * The result of planning a delivery journey from one Sede:
  * the stops in the order they are visited, with times and order counts,

@@ -1,3 +1,5 @@
+package convitec.grafo;
+
 public class Dijkstra {
 
     // Distance used for vertices we can't reach.
