@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>ConviTEC</title>
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<aside class="menu">
+    <h2>ConviTEC</h2>
+    <p class="sede" id="nombre-sede">Cargando...</p>
+    <nav>
+        <a href="#" data-seccion="inventario" class="activo">Inventario local</a>
+        <a href="#" data-seccion="catalogo">Catálogo global</a>
+        <a href="#" data-seccion="pedido">Realizar pedido</a>
+        <a href="#" data-seccion="pendientes">Pedidos pendientes</a>
+        <a href="#" data-seccion="historial">Historial de pedidos</a>
+        <a href="#" data-seccion="ventas">Historial de ventas</a>
+        <a href="#" data-seccion="estadisticas">Estadísticas</a>
+    </nav>
+</aside>
+
+<main class="contenido">
+
+    <!-- ===== INVENTARIO LOCAL ===== -->
+    <section id="inventario" class="seccion visible">
+        <h1>Inventario local</h1>
+
+        <div class="tarjeta">
+            <label>Producto</label>
+            <select id="sel-inventario"></select>
+            <label>Unidades nuevas</label>
+            <input type="number" id="inp-unidades" min="1" value="1">
+            <button onclick="agregarUnidades()">Agregar al inventario</button>
+        </div>
+        <p id="resultado-inventario"></p>
+
+        <table class="tabla">
+            <thead>
+            <tr><th>Código</th><th>Producto</th><th>Precio</th><th>Cantidad</th></tr>
+            </thead>
+            <tbody id="tabla-inventario"></tbody>
+        </table>
+    </section>
+
+    <!-- ===== CATÁLOGO GLOBAL ===== -->
+    <section id="catalogo" class="seccion">
+        <h1>Catálogo global</h1>
+        <table class="tabla">
+            <thead>
+            <tr><th>Código</th><th>Producto</th><th>Categoría</th><th>Precio</th>
+                <th>Liberia</th><th>Alajuela</th><th>San José</th><th>Limón</th></tr>
+            </thead>
+            <tbody id="tabla-catalogo"></tbody>
+        </table>
+    </section>
+
+    <!-- ===== REALIZAR PEDIDO ===== -->
+    <section id="pedido" class="seccion">
+        <h1>Realizar pedido</h1>
+
+        <div class="tarjeta">
+            <label>Producto</label>
+            <select id="sel-producto"></select>
+            <label>Cantidad</label>
+            <input type="number" id="inp-cantidad" min="1" value="1">
+            <button onclick="agregarAlPedido()">Agregar</button>
+        </div>
+
+        <table class="tabla">
+            <thead><tr><th>Producto</th><th>Cantidad</th><th>Subtotal</th></tr></thead>
+            <tbody id="tabla-pedido"></tbody>
+        </table>
+        <p class="total">Total: ₡<span id="total-pedido">0</span></p>
+
+        <div class="tarjeta">
+            <label>Punto de entrega</label>
+            <select id="sel-destino">
+                <option>Liberia</option><option>Cañas</option><option>Puntarenas</option>
+                <option>Orotina</option><option>Alajuela</option><option>Heredia</option>
+                <option>San José</option><option>Cartago</option><option>Paraíso</option>
+                <option>Turrialba</option><option>Guápiles</option><option>Siquirres</option>
+                <option>Limón</option>
+            </select>
+            <button onclick="confirmarPedido()">Confirmar pedido</button>
+        </div>
+
+        <p id="resultado-pedido"></p>
+    </section>
+
+    <!-- ===== PEDIDOS PENDIENTES ===== -->
+    <section id="pendientes" class="seccion">
+        <h1>Pedidos pendientes</h1>
+        <button onclick="cargarPendientes()">Actualizar</button>
+        <table class="tabla">
+            <thead>
+            <tr><th>#</th><th>Fecha</th><th>Productos</th><th>Destino</th><th>Total</th><th></th></tr>
+            </thead>
+            <tbody id="tabla-pendientes"></tbody>
+        </table>
+    </section>
+
+    <!-- ===== HISTORIAL DE PEDIDOS ===== -->
+    <section id="historial" class="seccion">
+        <h1>Historial de pedidos</h1>
+        <button onclick="cargarHistorial()">Actualizar</button>
+        <table class="tabla">
+            <thead>
+            <tr><th>#</th><th>Fecha</th><th>Productos</th><th>Destino</th><th>Total</th><th>Estado</th></tr>
+            </thead>
+            <tbody id="tabla-historial"></tbody>
+        </table>
+    </section>
+
+    <!-- ===== HISTORIAL DE VENTAS ===== -->
+    <section id="ventas" class="seccion">
+        <h1>Historial de ventas</h1>
+        <button onclick="cargarVentas()">Actualizar</button>
+        <table class="tabla">
+            <thead>
+            <tr><th>Pedido</th><th>Fecha de entrega</th><th>Productos</th><th>Monto total</th></tr>
+            </thead>
+            <tbody id="tabla-ventas"></tbody>
+        </table>
+        <p class="total">Ingresos de la sede: ₡<span id="ingresos">0</span></p>
+    </section>
+
+    <!-- ===== ESTADÍSTICAS ===== -->
+    <section id="estadisticas" class="seccion">
+        <h1>Estadísticas</h1>
+        <button onclick="cargarEstadisticas()">Actualizar</button>
+
+        <h2>Producto estrella</h2>
+        <div class="tarjeta">
+            <p id="producto-estrella"></p>
+        </div>
+
+        <h2>Peores pedidos</h2>
+        <p>Rendimiento = monto de la venta (₡) / tiempo de traslado (min). Primero los de menor rendimiento.</p>
+        <table class="tabla">
+            <thead>
+            <tr><th>Pedido</th><th>Fecha de entrega</th><th>Monto</th><th>Traslado</th><th>Rendimiento</th></tr>
+            </thead>
+            <tbody id="tabla-peores"></tbody>
+        </table>
+    </section>
+
+</main>
+<script src="app.js"></script>
+</body>
+</html>
