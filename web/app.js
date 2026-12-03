@@ -17,6 +17,16 @@ async function cargarInventario() {
     const productos = await respuesta.json();
     const tbody = document.getElementById("tabla-inventario");
     tbody.innerHTML = "";
+
+    // Llenar también el selector del formulario "Agregar al inventario"
+    const sel = document.getElementById("sel-inventario");
+    const elegido = sel.value;   // para no perder la selección al recargar
+    sel.innerHTML = "";
+    productos.forEach(p => {
+        sel.innerHTML += `<option value="${p.codigo}">${p.codigo} — ${p.nombre}</option>`;
+    });
+    if (elegido) sel.value = elegido;
+
     productos.forEach(p => {
         tbody.innerHTML += `<tr>
       <td>${p.codigo}</td>
@@ -266,3 +276,23 @@ async function cargarEstadisticas() {
     });
 }
 cargarEstadisticas();
+
+// ===== Agregar unidades al inventario local =====
+async function agregarUnidades() {
+    const codigo = document.getElementById("sel-inventario").value;
+    const cantidad = document.getElementById("inp-unidades").value;
+    const aviso = document.getElementById("resultado-inventario");
+
+    const r = await fetch("/api/inventario/agregar", {
+        method: "POST",
+        body: new URLSearchParams({ codigo: codigo, cantidad: cantidad })
+    });
+    const res = await r.json();
+    aviso.className = res.ok ? "aviso exito" : "aviso error";
+    aviso.textContent = (res.ok ? "✅ " : "⚠️ ") + res.mensaje;
+
+    if (res.ok) {
+        cargarInventario();   // la tabla muestra la cantidad nueva
+        cargarCatalogo();     // y el catálogo global también
+    }
+}

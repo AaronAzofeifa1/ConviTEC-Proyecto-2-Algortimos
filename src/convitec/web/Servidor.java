@@ -128,6 +128,39 @@ public class Servidor {
             responderJson(exchange, json.toString());
         });
 
+        // ========== RUTA: agregar unidades al inventario local - Paola ==========
+        // Solo modifica la columna de ESTA sede: cada sede es dueña de su inventario.
+        // (Avisar a las otras sedes por RabbitMQ le toca a la parte de mensajería.)
+        server.createContext("/api/inventario/agregar", exchange -> {
+            String cuerpo = new String(exchange.getRequestBody().readAllBytes(), "UTF-8");
+            String codigo = leerParametro(cuerpo, "codigo");
+            int cantidad;
+            try {
+                cantidad = Integer.parseInt(leerParametro(cuerpo, "cantidad"));
+            } catch (NumberFormatException e) {   // caso borde: vacío o con letras
+                responderJson(exchange, "{\"ok\":false,\"mensaje\":\"La cantidad debe ser un número entero.\"}");
+                return;
+            }
+            if (cantidad <= 0) {                   // caso borde: cero o negativo
+                responderJson(exchange, "{\"ok\":false,\"mensaje\":\"La cantidad debe ser mayor a 0.\"}");
+                return;
+            }
+
+            // Búsqueda lineal del producto por código
+            int idx = -1;
+            for (int i = 0; i < codigos.length; i++) {
+                if (codigos[i].equals(codigo)) idx = i;
+            }
+            if (idx == -1) {                       // caso borde: producto inexistente
+                responderJson(exchange, "{\"ok\":false,\"mensaje\":\"No existe un producto con el código " + codigo + ".\"}");
+                return;
+            }
+
+            existencias[idx][colSede] += cantidad;
+            responderJson(exchange, "{\"ok\":true,\"mensaje\":\"Se agregaron " + cantidad + " unidades de "
+                    + nombres[idx] + ". Ahora hay " + existencias[idx][colSede] + ".\"}");
+        });
+
         // ========== RUTA: catálogo global (las 4 sedes) ==========
         server.createContext("/api/catalogo", exchange -> {
             StringBuilder json = new StringBuilder("[");

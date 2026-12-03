@@ -25,6 +25,16 @@
     <!-- ===== INVENTARIO LOCAL ===== -->
     <section id="inventario" class="seccion visible">
         <h1>Inventario local</h1>
+
+        <div class="tarjeta">
+            <label>Producto</label>
+            <select id="sel-inventario"></select>
+            <label>Unidades nuevas</label>
+            <input type="number" id="inp-unidades" min="1" value="1">
+            <button onclick="agregarUnidades()">Agregar al inventario</button>
+        </div>
+        <p id="resultado-inventario"></p>
+
         <table class="tabla">
             <thead>
             <tr><th>Código</th><th>Producto</th><th>Precio</th><th>Cantidad</th></tr>
