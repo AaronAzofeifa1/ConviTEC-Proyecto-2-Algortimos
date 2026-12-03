@@ -4,7 +4,7 @@ package grafo;
  * Plans the delivery journey for one Sede.
  *
  * Rule: start at the Sede and always go to the quickest pending destination
- * (found with convitec.grafo.Dijkstra from wherever we are now). All orders for that city are
+ * (found with Dijkstra from wherever we are now). All orders for that city are
  * delivered in the same visit. Repeat until nothing is left. We don't return
  * to the Sede at the end.
  */
@@ -24,15 +24,15 @@ public class DeliveryPlanner {
         Dijkstra fromSede = new Dijkstra(graph, sede);
         for (int i = 0; i < orders.length; i++) {
             if (orders[i] == null) {
-                throw new IllegalArgumentException("convitec.grafo.Order " + i + " is null.");
+                throw new IllegalArgumentException("Order " + i + " is null.");
             }
             int dest = orders[i].getDestination();
             if (isSede(graph, dest)) {
-                throw new IllegalArgumentException("convitec.grafo.Order " + i + ": " + graph.getName(dest)
+                throw new IllegalArgumentException("Order " + orders[i].getId() + ": " + graph.getName(dest)
                         + " is a Sede and can't receive deliveries.");
             }
             if (!fromSede.isReachable(dest)) {
-                throw new IllegalArgumentException("convitec.grafo.Order " + i + ": " + graph.getName(dest)
+                throw new IllegalArgumentException("Order " + orders[i].getId() + ": " + graph.getName(dest)
                         + " can't be reached from " + graph.getName(sede) + ".");
             }
         }
@@ -41,7 +41,7 @@ public class DeliveryPlanner {
         int[] stops = new int[orders.length];
         String[] stopNames = new String[orders.length];
         int[] legMinutes = new int[orders.length];
-        int[] ordersAtStop = new int[orders.length];
+        String[][] orderIds = new String[orders.length][];
         String[] legDescriptions = new String[orders.length];
         int stopCount = 0;
 
@@ -67,12 +67,20 @@ public class DeliveryPlanner {
             }
             int target = orders[best].getDestination();
 
-            // Deliver every pending order for that city in the same visit.
+            // Count the pending orders for that city, then deliver them all in the same visit.
             int count = 0;
             for (int i = 0; i < orders.length; i++) {
                 if (!delivered[i] && orders[i].getDestination() == target) {
-                    delivered[i] = true;
                     count++;
+                }
+            }
+            String[] ids = new String[count];
+            int k = 0;
+            for (int i = 0; i < orders.length; i++) {
+                if (!delivered[i] && orders[i].getDestination() == target) {
+                    delivered[i] = true;
+                    ids[k] = orders[i].getId();
+                    k++;
                 }
             }
             remaining -= count;
@@ -81,7 +89,7 @@ public class DeliveryPlanner {
             stops[stopCount] = target;
             stopNames[stopCount] = graph.getName(target);
             legMinutes[stopCount] = d.getDistance(target);
-            ordersAtStop[stopCount] = count;
+            orderIds[stopCount] = ids;
             legDescriptions[stopCount] = d.describePath(target);
             stopCount++;
 
@@ -89,6 +97,6 @@ public class DeliveryPlanner {
         }
 
         return new DeliveryRoute(graph.getName(sede), stopCount, stops, stopNames,
-                legMinutes, ordersAtStop, legDescriptions);
+                legMinutes, orderIds, legDescriptions);
     }
 }
