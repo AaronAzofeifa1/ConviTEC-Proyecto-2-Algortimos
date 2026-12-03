@@ -1,4 +1,4 @@
-package convitec.grafo;
+package grafo;
 
 import java.io.IOException;
 

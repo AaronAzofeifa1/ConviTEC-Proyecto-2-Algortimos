@@ -1,4 +1,4 @@
-package convitec.grafo;
+package grafo;
 
 /**
  * Plans the delivery journey for one Sede.
@@ -15,7 +15,7 @@ public class DeliveryPlanner {
         return graph.getName(vertex).contains("(Sede)");
     }
 
-    public static DeliveryRoute plan(Graph graph, int sede, Order[] orders) {
+    public static DeliveryRoute plan(Graph graph, int sede, DeliveryOrder[] orders) {
         if (!isSede(graph, sede)) {
             throw new IllegalArgumentException(graph.getName(sede) + " is not a Sede.");
         }

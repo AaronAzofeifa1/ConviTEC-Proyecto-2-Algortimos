@@ -1,4 +1,4 @@
-package convitec.grafo;
+package grafo;
 
 /**
  * A weighted, undirected graph stored as an adjacency matrix.

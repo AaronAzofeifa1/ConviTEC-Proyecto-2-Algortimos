@@ -1,4 +1,4 @@
-package convitec.grafo;
+package grafo;
 
 /**
  * Finds the nearest Sede(s) to a city, using convitec.grafo.Dijkstra.

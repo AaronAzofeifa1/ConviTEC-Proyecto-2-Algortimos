@@ -1,4 +1,4 @@
-package convitec.grafo;
+package grafo;
 
 public class Dijkstra {
 

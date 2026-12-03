@@ -1,4 +1,4 @@
-package convitec.grafo;
+package grafo;
 
 import java.io.IOException;
 
@@ -27,7 +27,7 @@ public class SedeFinderDemo {
         // Putting it together: an order to Turrialba picks its Sede, then that Sede plans the trip.
         int city = g.getIndex("Turrialba");
         int[] sedes = SedeFinder.nearestSedes(g, city);   // one Sede here, so take the first
-        Order[] orders = { new Order(city), new Order(g.getIndex("Siquirres")) };
+        DeliveryOrder[] orders = { new DeliveryOrder(city), new DeliveryOrder(g.getIndex("Siquirres")) };
         System.out.println();
         System.out.println(DeliveryPlanner.plan(g, sedes[0], orders));
     }

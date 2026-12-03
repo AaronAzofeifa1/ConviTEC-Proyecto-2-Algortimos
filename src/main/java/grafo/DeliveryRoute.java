@@ -1,4 +1,4 @@
-package convitec.grafo;
+package grafo;
 
 /**
  * The result of planning a delivery journey from one Sede:
