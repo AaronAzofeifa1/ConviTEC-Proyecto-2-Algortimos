@@ -1,0 +1,164 @@
+@import url('https://fonts.googleapis.com/css2?family=Young+Serif&family=Zen+Maru+Gothic:wght@400;700&display=swap');
+
+/* ---------- COLORES ---------- */
+:root {
+    --crema: #F5EBDD;
+    --terracota: #C2502E;
+    --lila: #CDB9DA;
+    --verde-oscuro: #2E3B1F;
+    --mostaza: #E8B23A;
+    --blanco: #FFFAF3;
+}
+
+/* ---------- BASE ---------- */
+body {
+    margin: 0;
+    display: flex;              /* menú y contenido lado a lado */
+    min-height: 100vh;          /* toda la altura de la pantalla */
+    background: var(--crema);
+    color: var(--verde-oscuro);
+    font-family: 'Zen Maru Gothic', sans-serif;
+}
+
+h1, h2 {
+    font-family: 'Young Serif', serif;
+    font-weight: 400;
+    letter-spacing: -0.5px;
+}
+
+button {
+    background: var(--terracota);
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 6px;
+    font-family: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* ---------- MENÚ LATERAL ---------- */
+.menu {
+    width: 240px;
+    background: var(--lila);
+    padding: 30px 20px;
+    border-radius: 0 40px 40px 0;
+}
+.menu .sede {
+    color: var(--terracota);
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 13px;
+    letter-spacing: 1px;
+}
+.menu nav a {
+    display: block;
+    padding: 12px 16px;
+    margin: 6px 0;
+    color: var(--verde-oscuro);
+    text-decoration: none;
+    border-radius: 10px;
+}
+.menu nav a:hover {
+    background: var(--blanco);
+}
+.menu nav a.activo {
+    background: var(--terracota);
+    color: white;
+}
+
+/* ---------- CONTENIDO + FIGURAS ---------- */
+.contenido {
+    flex: 1;
+    padding: 40px;
+    position: relative;
+    overflow: hidden;
+}
+.contenido::before {
+    content: "";
+    position: absolute;
+    top: -80px; right: -80px;
+    width: 320px; height: 320px;
+    background: var(--terracota);
+    opacity: 0.15;
+    border-radius: 60% 40% 55% 45% / 50% 60% 40% 50%;
+    z-index: -1;
+}
+.contenido::after {
+    content: "";
+    position: absolute;
+    bottom: -60px; left: 30%;
+    width: 220px; height: 220px;
+    background: var(--mostaza);
+    opacity: 0.18;
+    border-radius: 45% 55% 40% 60% / 55% 45% 60% 40%;
+    z-index: -1;
+}
+
+/* ---------- SECCIONES ---------- */
+.seccion { display: none; }
+.seccion.visible { display: block; }
+
+/* ---------- TABLAS ---------- */
+.tabla {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--blanco);
+    border-radius: 16px;
+    overflow: hidden;
+}
+.tabla th {
+    background: var(--verde-oscuro);
+    color: var(--crema);
+    text-align: left;
+    padding: 14px;
+}
+.tabla td {
+    padding: 14px;
+    border-bottom: 1px solid var(--crema);
+}
+.agotado { color: var(--terracota); font-weight: 700; opacity: 0.6; }
+.desc { color: var(--verde-oscuro); opacity: 0.6; }
+
+/* ---------- FOTOS DE PRODUCTOS ---------- */
+.foto {
+    width: 48px;
+    height: 48px;
+    object-fit: cover;
+    border-radius: 12px;
+    vertical-align: middle;
+    margin-right: 10px;
+}
+
+.tarjeta {
+    background: var(--blanco);
+    padding: 20px;
+    border-radius: 16px;
+    margin-bottom: 20px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.tarjeta select, .tarjeta input {
+    padding: 8px 12px;
+    border: 2px solid var(--lila);
+    border-radius: 8px;
+    font-family: inherit;
+}
+.total { font-size: 20px; font-weight: 700; text-align: right; }
+.aviso {
+    padding: 14px 18px;
+    border-radius: 12px;
+    font-weight: 700;
+}
+.aviso.error {
+    background: #F6D5C8;
+    color: var(--terracota);
+    border-left: 6px solid var(--terracota);
+}
+.aviso.exito {
+    background: #DDE8CF;
+    color: var(--verde-oscuro);
+    border-left: 6px solid var(--verde-oscuro);
+}
